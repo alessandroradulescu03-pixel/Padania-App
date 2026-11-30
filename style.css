@@ -401,3 +401,5 @@ input,textarea,select{font-size:max(16px,1em)}
 .role-opt small{font-size:11px;color:var(--muted);line-height:1.25}
 .role-opt:has(input:checked){border-color:var(--silver);background:var(--card2);box-shadow:0 0 0 1px var(--silver) inset}
 .role-opt:has(input:focus-visible){outline:2px solid var(--silver);outline-offset:2px}
+.back-btn{display:inline-flex;align-items:center;gap:4px;color:var(--muted);font-weight:600;font-size:15px;padding:6px 0;margin-bottom:2px;background:none;border:0}
+.back-btn:active{color:var(--text)}

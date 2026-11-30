@@ -131,6 +131,7 @@
 
   <!-- ===== PAGINA STATISTICHE ===== -->
   <main id="page-stats" class="page" hidden>
+    <button class="back-btn" data-action="backTools">‹ Strumenti</button>
     <h2 class="page-title display">Statistiche</h2>
     <div class="stat-grid">
       <div class="stat"><span>Iscritti</span><b id="sTot">0</b></div>
@@ -167,9 +168,19 @@
     <button class="btn btn-dark btn-block mt" data-action="pdf">📄 Scarica riepilogo PDF</button>
   </main>
 
+  <!-- ===== PAGINA PARCHEGGIO (vuota per ora) ===== -->
+  <main id="page-parking" class="page" hidden>
+    <h2 class="page-title display">Parcheggio</h2>
+  </main>
+
   <!-- ===== PAGINA STRUMENTI ===== -->
   <main id="page-tools" class="page" hidden>
     <h2 class="page-title display">Strumenti</h2>
+
+    <div class="group-label">Evento</div>
+    <div class="menu">
+      <button class="menu-item" data-action="openStats"><span class="mi-ico">▥</span><span><b>Statistiche</b><small>Ingressi, fasce orarie, operatori</small></span></button>
+    </div>
 
     <div class="group-label">App</div>
     <div class="menu">
@@ -348,7 +359,7 @@
 <!-- TAB BAR -->
 <nav class="tabbar">
   <button class="tab active" data-page="checkin"><span>✓</span>Check-in</button>
-  <button class="tab" data-page="stats"><span>▥</span>Statistiche</button>
+  <button class="tab" data-page="parking"><span>🅿︎</span>Parcheggio</button>
   <button class="tab" data-page="tools"><span>⚙︎</span>Strumenti</button>
 </nav>
 

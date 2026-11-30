@@ -368,7 +368,8 @@ async function askOperator(force) {
    ===================================================== */
 function showPage(p) {
   $$('.page').forEach(el => el.hidden = el.id !== 'page-' + p);
-  $$('.tab').forEach(t => t.classList.toggle('active', t.dataset.page === p));
+  const tab = p === 'stats' ? 'tools' : p;
+  $$('.tab').forEach(t => t.classList.toggle('active', t.dataset.page === tab));
   window.scrollTo({ top: 0 });
   if (p === 'stats') renderStats();
   if (p === 'tools') renderOnline();
@@ -1192,6 +1193,8 @@ const ACTIONS = {
   },
   logout() { try { sessionStorage.removeItem('ptAuthed'); sessionStorage.removeItem('ptAdmin'); } catch {} clearInterval(sync.timer); showAuth(true); },
   deviceName: () => askOperator(true),
+  openStats: () => showPage('stats'),
+  backTools: () => showPage('tools'),
   role: () => askRole(),
   updateApp: () => checkUpdate(true),
   forceUpdate: () => updateApp(),
