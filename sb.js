@@ -61,7 +61,7 @@ async function sbStart(pw) {
       .subscribe(st => {
         const was = sbOn;
         sbOn = st === 'SUBSCRIBED';
-        if (sbOn && !was) { sbReload(); sbFlush(); }
+        if (sbOn && !was) { sbReload(); sbFlush(); setTimeout(() => { window.loadCassaCfg?.(); window.processJobs?.(); }, 300); }
         renderSyncPill();
       });
   } catch (e) { console.warn('Supabase:', e); sbErr = 'err'; }
@@ -123,6 +123,26 @@ async function sbStop() {
   sbChan = null; sbOn = false; renderSyncPill();
 }
 window.sbStart = sbStart;
+
+/* Edge Function (es. "ricevuta": numera, crea il PDF e manda la mail con Resend) */
+window.sbCall = async (fn, body) => {
+  if (!sbOn || !sb) throw new Error('offline');
+  const { data, error } = await sb.functions.invoke(fn, { body });
+  if (error) throw error;
+  return data;
+};
+/* impostazioni condivise (tabella config): listino cassa, intestazione ricevuta */
+window.sbConfigGet = async () => {
+  if (!sbOn || !sb) return null;
+  const { data, error } = await sb.from('config').select('key,value').in('key', ['cassa', 'ricevuta']);
+  if (error) return null;
+  return Object.fromEntries(data.map(x => [x.key, x.value]));
+};
+window.sbConfigSet = async (key, value) => {
+  if (!sbOn || !sb) throw new Error('offline');
+  const { error } = await sb.from('config').upsert({ key, value, updated_at: new Date().toISOString() });
+  if (error) throw error;
+};
 window.sbStop = sbStop;
 
 window.addEventListener('online', () => setTimeout(() => sbOn ? sbFlush() : sbStart(), 800));

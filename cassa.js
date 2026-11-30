@@ -364,7 +364,8 @@ function queueJob(k, r, resend) {
 }
 let jobsBusy = false;
 async function processJobs() {
-  if (jobsBusy || !navigator.onLine || !settings.url || !staffKey()) return;
+  const viaSb = !!window.sbLive?.();
+  if (jobsBusy || !navigator.onLine || (!viaSb && (!settings.url || !staffKey()))) return;
   const ids = Object.keys(rJobs);
   if (!ids.length) return;
   jobsBusy = true;
@@ -372,8 +373,15 @@ async function processJobs() {
     for (const id of ids) {
       const j = rJobs[id];
       let res;
-      try { res = await api({ action: 'receipt', job: j }); }
-      catch (err) { if (/azione sconosciuta/i.test(err.message)) { toast('Lo script Google va aggiornato per le ricevute (vedi ISTRUZIONI)', 'err'); break; } continue; }
+      try {
+        res = viaSb ? await window.sbCall('ricevuta', { job: j }) : await api({ action: 'receipt', job: j });
+        if (!res || res.ok === false) throw new Error(res?.error || 'Ricevuta non registrata');
+      }
+      catch (err) {
+        if (/azione sconosciuta/i.test(err.message)) { toast('Lo script Google va aggiornato per le ricevute (vedi ISTRUZIONI)', 'err'); break; }
+        console.warn('Ricevuta:', err.message || err);
+        continue;
+      }
       const x = recs[j.k];
       if (x?.p && x.p.id === id) {
         const r = base(j.k);
@@ -390,7 +398,10 @@ async function processJobs() {
 }
 async function voidOnServer(p) {
   if (!p?.id) return;
-  try { await api({ action: 'receiptVoid', id: p.id, by: operator() }); } catch {}
+  try {
+    if (window.sbLive?.()) await window.sbCall('ricevuta', { action: 'void', id: p.id, by: operator() });
+    else await api({ action: 'receiptVoid', id: p.id, by: operator() });
+  } catch {}
 }
 setInterval(() => { if (Object.keys(rJobs).length) processJobs(); }, 15000);
 window.addEventListener('online', () => setTimeout(processJobs, 1000));
@@ -510,11 +521,26 @@ async function editListino() {
   cassaCfg.late = Math.max(0, parseInt($('#lstLate').value, 10) || 0);
   cassaCfg.set = true;
   saveCassa(); renderCassa();
-  try { await api({ action: 'config', set: { items: cassaCfg.items, late: cassaCfg.late, set: true } }); toast('Listino salvato per tutte le casse ✓'); }
+  const val = { items: cassaCfg.items, late: cassaCfg.late, set: true };
+  try {
+    if (window.sbLive?.()) await window.sbConfigSet('cassa', val);
+    else await api({ action: 'config', set: val });
+    toast('Listino salvato per tutte le casse ✓');
+  }
   catch (err) { toast(/azione sconosciuta/i.test(err.message) ? 'Salvato solo qui: lo script Google va aggiornato' : 'Salvato solo su questo telefono (offline)', 'warn'); }
 }
 async function loadCassaCfg() {
-  if (!settings.url || !staffKey() || !navigator.onLine) return;
+  if (!navigator.onLine) return;
+  if (window.sbLive?.()) {
+    const c = await window.sbConfigGet();
+    if (c) {
+      if (c.cassa?.items) { cassaCfg = { ...cassaCfg, ...c.cassa }; cassaCfg.items = cleanItems(cassaCfg.items); }
+      if (c.ricevuta) cassaCfg.ricevuta = { ...(cassaCfg.ricevuta || {}), ...c.ricevuta };
+      saveCassa(); window.cassaRefresh();
+      return;
+    }
+  }
+  if (!settings.url || !staffKey()) return;
   try {
     const res = await api({ action: 'config' });
     if (res.cassa && res.cassa.items) { cassaCfg = { ...cassaCfg, ...res.cassa }; cassaCfg.items = cleanItems(cassaCfg.items); }
@@ -523,6 +549,8 @@ async function loadCassaCfg() {
   } catch {}
 }
 
+window.loadCassaCfg = loadCassaCfg;
+window.processJobs = processJobs;
 Object.assign(ACTIONS, {
   cassaClose: () => closeCassa(),
   cassaListino: () => editListino(),
