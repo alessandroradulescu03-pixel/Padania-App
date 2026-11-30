@@ -390,3 +390,14 @@ small.by{color:var(--muted);font-size:12px;font-weight:500;margin-left:4px}
 html,body,*{touch-action:manipulation}
 /* iPhone fa zoom automatico sui campi con testo sotto i 16px: li teniamo tutti a 16px */
 input,textarea,select{font-size:max(16px,1em)}
+
+/* ===== POSTAZIONI (Ingresso · Cassa · Parcheggio) ===== */
+.role-pick{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.role-opt{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;gap:3px;padding:14px 6px 12px;border-radius:14px;background:var(--bg2);border:1px solid var(--line2);cursor:pointer;transition:border-color .15s,background .15s,transform .1s}
+.role-opt:active{transform:scale(.97)}
+.role-opt input{position:absolute;opacity:0;pointer-events:none}
+.role-ico{font-size:26px;line-height:1.1;margin-bottom:2px}
+.role-opt b{font-family:var(--display);font-size:17px;text-transform:uppercase;letter-spacing:.4px}
+.role-opt small{font-size:11px;color:var(--muted);line-height:1.25}
+.role-opt:has(input:checked){border-color:var(--silver);background:var(--card2);box-shadow:0 0 0 1px var(--silver) inset}
+.role-opt:has(input:focus-visible){outline:2px solid var(--silver);outline-offset:2px}

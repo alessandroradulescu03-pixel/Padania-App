@@ -22,7 +22,7 @@ const DEFAULT_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbweHwQuH_P4c
 
 const K_LIST = 'pt4_list', K_RECS = 'pt4_recs', K_QUEUE = 'pt4_queue', K_SET = 'pt4_settings', K_KEY = 'pt4_key';
 /* Versione dell'app: AUMENTALA a ogni modifica, così i telefoni si accorgono dell'aggiornamento */
-const APP_VERSION = '4.7';
+const APP_VERSION = '4.8';
 const PAGE = 60;
 const SYNC_EVERY = 2500;          // ogni 2,5 s chiede "è cambiato qualcosa?" (risposta leggerissima)
 
@@ -35,7 +35,7 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 let list = null;          // { name, source, loadedAt, headers, rows:[{k,c,added}] }
 let recs = {};
 let queue = {};
-let settings = { wake: true, sound: true, big: false, sync: false, url: DEFAULT_SCRIPT_URL, device: '', capacity: 0, onlySel: true };
+let settings = { wake: true, sound: true, big: false, sync: false, url: DEFAULT_SCRIPT_URL, device: '', role: 'ingresso', capacity: 0, onlySel: true };
 let cols = { nome: 0, cognome: -1, info: [], cat: -1, key: [] };
 let dups = {};            // k -> motivo
 let dupGroups = [];
@@ -320,18 +320,47 @@ async function requireAdmin() {
   return true;
 }
 
-/* nome di chi usa il telefono: firma ogni ingresso/uscita */
+/* ─── POSTAZIONI: Ingresso (check-in attuale) · Cassa · Parcheggio ─── */
+const ROLES = [
+  { id: 'ingresso',   ico: '🚪', label: 'Ingresso',   sub: 'Check-in con lista e QR' },
+  { id: 'cassa',      ico: '💰', label: 'Cassa',      sub: 'Pagamenti e ricevute' },
+  { id: 'parcheggio', ico: '🅿️', label: 'Parcheggio', sub: 'Mappa dei posti liberi' }
+];
+const roleOf = id => ROLES.find(r => r.id === id) || ROLES[0];
+const rolePicker = sel => `<div class="role-pick" role="radiogroup" aria-label="Postazione">${ROLES.map(r =>
+  `<label class="role-opt"><input type="radio" name="role" value="${r.id}"${r.id === sel ? ' checked' : ''}><span class="role-ico">${r.ico}</span><b>${r.label}</b><small>${r.sub}</small></label>`).join('')}</div>`;
+const pickedRole = () => $('#mBody input[name="role"]:checked')?.value || settings.role;
+
+function applyRole() {
+  const r = roleOf(settings.role).id;
+  settings.role = r;
+  const t = $('#roleTxt'); if (t) t.textContent = `${roleOf(r).ico} ${roleOf(r).label}`;
+}
+function setRole(r) {
+  settings.role = r; saveSettings(); applyRole();
+}
+async function askRole() {
+  const res = await modal({ title: 'Postazione', text: 'Dove sei durante l\'evento?', body: rolePicker(settings.role), ok: 'Conferma' });
+  if (!res.ok) return;
+  setRole(pickedRole());
+  toast(`${roleOf(settings.role).ico} Postazione: ${roleOf(settings.role).label}`);
+}
+
+/* nome di chi usa il telefono: firma ogni ingresso/uscita · sotto si sceglie la postazione */
 async function askOperator(force) {
   const res = await modal({
     title: 'Come ti chiami?', text: 'Il tuo nome compare su ogni ingresso e uscita che registri, così si sa chi ha fatto entrare chi.',
-    body: `<label class="field"><input id="opName" value="${needsOperator() ? '' : esc(settings.device)}" maxlength="24" placeholder="Es. Ale, Marco, Cancello 1…" autocomplete="off" autocapitalize="words"></label>`,
+    body: `<label class="field"><input id="opName" value="${needsOperator() ? '' : esc(settings.device)}" maxlength="24" placeholder="Es. Ale, Marco, Cancello 1…" autocomplete="off" autocapitalize="words"></label>
+      <div class="field"><span>Postazione</span></div>${rolePicker(settings.role)}`,
     ok: 'Salva', cancel: force ? 'Annulla' : 'Dopo', focus: '#opName'
   });
   if (!res.ok) return;
   const v = $('#opName').value.trim();
-  if (!v) { toast('Scrivi un nome', 'err'); return askOperator(force); }
-  settings.device = v; saveSettings(); renderOnline();
-  toast(`Ciao ${v} 👋`);
+  const r = pickedRole();
+  if (!v) { toast('Scrivi un nome', 'err'); settings.role = r; return askOperator(force); }
+  settings.device = v; renderOnline();
+  setRole(r);
+  toast(`Ciao ${v} 👋 · ${roleOf(r).ico} ${roleOf(r).label}`);
 }
 
 /* =====================================================
@@ -1163,6 +1192,7 @@ const ACTIONS = {
   },
   logout() { try { sessionStorage.removeItem('ptAuthed'); sessionStorage.removeItem('ptAdmin'); } catch {} clearInterval(sync.timer); showAuth(true); },
   deviceName: () => askOperator(true),
+  role: () => askRole(),
   updateApp: () => checkUpdate(true),
   forceUpdate: () => updateApp(),
   async capacity() {
@@ -1422,7 +1452,7 @@ $('#mCancel').addEventListener('click', () => closeModal(false));
 $('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(false); });
 document.addEventListener('keydown', e => {
   if ($('#modal').hidden) {
-    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k' && list) { e.preventDefault(); showPage('checkin'); $('#searchInput').focus(); }
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k' && list && settings.role === 'ingresso') { e.preventDefault(); showPage('checkin'); $('#searchInput').focus(); }
     if (e.key === 'Escape' && !$('#scanner').hidden) closeScanner();
     return;
   }
@@ -1455,6 +1485,7 @@ if (list) { mergeAdded(); prepare(); }
 applySettings();
 renderBioSetting();
 renderAll();
+applyRole();
 showAuth(!isAuthed());
 
 function hideSplash() { const s = $('#splash'); if (!s) return; s.classList.add('hide'); setTimeout(() => s.remove(), 400); }
