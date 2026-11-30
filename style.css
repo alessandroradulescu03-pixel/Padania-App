@@ -403,3 +403,53 @@ input,textarea,select{font-size:max(16px,1em)}
 .role-opt:has(input:focus-visible){outline:2px solid var(--silver);outline-offset:2px}
 .back-btn{display:inline-flex;align-items:center;gap:4px;color:var(--muted);font-weight:600;font-size:15px;padding:6px 0;margin-bottom:2px;background:none;border:0}
 .back-btn:active{color:var(--text)}
+
+/* ===== CASSA ===== */
+.cassa-card .big-count{font-size:46px;margin:4px 0 12px}
+.cassa-split{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:13px;color:var(--muted)}
+.cassa-split b{color:var(--text)}
+.cassa-setup,.late-banner{display:block;width:100%;text-align:left}
+.late-banner{color:#ffd0cd;background:rgba(255,90,82,.12);border-color:rgba(255,90,82,.35)}
+.cassa-jobs{font-size:12px;color:var(--wait);background:var(--wait-bg);border-radius:10px;padding:8px 12px;margin-bottom:10px}
+.segmented.two{grid-template-columns:1fr 1fr}
+.seg.active[data-cq=queue]{color:var(--wait)}.seg.active[data-cq=paid]{color:var(--ok)}
+.person.cq{cursor:pointer}
+.person.cq.late{border-color:rgba(255,90,82,.45);background:linear-gradient(90deg,rgba(255,90,82,.10),var(--card) 70%)}
+.cq-amt{flex:0 0 auto;text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+.cq-amt b{font-family:var(--display);font-size:20px;font-weight:800}
+.cq-amt span{font-size:11px;font-weight:700;color:var(--wait);text-transform:uppercase;letter-spacing:.6px}
+.person.in .cq-amt span{color:var(--ok)}
+.tag.warn-t{color:var(--wait);background:var(--wait-bg);border-color:transparent}
+.tag.bad-t{color:var(--bad);background:rgba(255,90,82,.12);border-color:transparent}
+.cassa-foot{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:6px 0 18px}
+/* finestra incasso */
+.pay-sub{font-size:13px;color:var(--muted);margin:8px 0 4px}
+.pay-items{display:flex;flex-direction:column;gap:6px;margin:12px 0}
+.pay-it{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--bg2);border:1px solid var(--line2);border-radius:12px;padding:10px 10px 10px 14px}
+.pay-it b{display:block;font-size:15px}.pay-it small{color:var(--muted);font-size:12px}
+.step{display:flex;align-items:center;gap:4px}
+.step button{width:40px;height:40px;border-radius:10px;background:var(--card2);border:1px solid var(--line2);font-size:20px;font-weight:700}
+.step button:active{transform:scale(.92)}
+.step output{min-width:28px;text-align:center;font-family:var(--display);font-size:22px;font-weight:800}
+.pay-tot{display:flex;align-items:baseline;justify-content:space-between;padding:4px 4px 12px}
+.pay-tot span{font-size:12px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:var(--muted)}
+.pay-tot b{font-family:var(--display);font-size:36px;font-weight:800}
+.pay-m{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.pay-m button{padding:16px 8px;border-radius:12px;background:var(--bg2);border:1px solid var(--line2);font-weight:700;font-size:16px}
+.pay-m button.active{border-color:var(--silver);background:var(--card2);box-shadow:0 0 0 1px var(--silver) inset}
+.pay-change{display:flex;justify-content:space-between;align-items:baseline;padding:0 4px 12px;color:var(--muted);font-weight:600}
+.pay-change b{font-family:var(--display);font-size:28px;color:var(--ok)}
+.pay-change b.neg{color:var(--bad)}
+.pay-warn{color:var(--bad);font-size:13px;font-weight:600;margin:-4px 0 10px}
+.pay-print{display:flex;align-items:center;gap:10px;font-weight:600;font-size:14px;padding:6px 2px 4px}
+.pay-print input{width:20px;height:20px;accent-color:#d7dade}
+.sheet .field input.bad{border-color:var(--bad)}
+#mOk:disabled{opacity:.45;filter:grayscale(1)}
+.pay-det li.tot{font-weight:800}
+/* listino */
+.lst{display:flex;flex-direction:column;gap:8px;margin-bottom:8px}
+.lst-row{display:grid;grid-template-columns:1fr 78px auto 34px;gap:6px;align-items:center}
+.lst-row input.lst-l,.lst-row input.lst-p{width:100%;background:var(--bg2);border:1px solid var(--line2);border-radius:10px;padding:11px 10px;font-size:15px;outline:0}
+.lst-b{display:flex;align-items:center;gap:4px;font-size:11px;color:var(--muted);white-space:nowrap}
+.lst-x{height:40px;border-radius:10px;background:transparent;color:var(--bad);border:1px solid var(--line2)}
+.cassa-setup{background:rgba(122,167,255,.10);border-color:rgba(122,167,255,.4);color:#c9dbff}

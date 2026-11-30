@@ -22,7 +22,7 @@ const DEFAULT_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbweHwQuH_P4c
 
 const K_LIST = 'pt4_list', K_RECS = 'pt4_recs', K_QUEUE = 'pt4_queue', K_SET = 'pt4_settings', K_KEY = 'pt4_key';
 /* Versione dell'app: AUMENTALA a ogni modifica, così i telefoni si accorgono dell'aggiornamento */
-const APP_VERSION = '4.8';
+const APP_VERSION = '4.9';
 const PAGE = 60;
 const SYNC_EVERY = 2500;          // ogni 2,5 s chiede "è cambiato qualcosa?" (risposta leggerissima)
 
@@ -335,6 +335,9 @@ function applyRole() {
   const r = roleOf(settings.role).id;
   settings.role = r;
   const t = $('#roleTxt'); if (t) t.textContent = `${roleOf(r).ico} ${roleOf(r).label}`;
+  const tab = $('.tab[data-page="checkin"]');
+  if (tab) tab.innerHTML = r === 'cassa' ? '<span>€</span>Cassa' : '<span>✓</span>Check-in';
+  if (typeof curPage !== 'undefined' && curPage === 'checkin') showPage('checkin');
 }
 function setRole(r) {
   settings.role = r; saveSettings(); applyRole();
@@ -367,13 +370,17 @@ async function askOperator(force) {
    NAVIGAZIONE
    ===================================================== */
 function showPage(p) {
-  $$('.page').forEach(el => el.hidden = el.id !== 'page-' + p);
+  const id = p === 'checkin' && settings.role === 'cassa' ? 'cassa' : p;   // in postazione Cassa il tab Check-in diventa Cassa
+  $$('.page').forEach(el => el.hidden = el.id !== 'page-' + id);
   const tab = p === 'stats' ? 'tools' : p;
   $$('.tab').forEach(t => t.classList.toggle('active', t.dataset.page === tab));
   window.scrollTo({ top: 0 });
   if (p === 'stats') renderStats();
   if (p === 'tools') renderOnline();
+  if (id === 'cassa') window.cassaRefresh?.();
 }
+let curPage = 'checkin';
+$$('.tab').forEach(t => t.addEventListener('click', () => { curPage = t.dataset.page; }));
 $$('.tab').forEach(t => t.addEventListener('click', () => showPage(t.dataset.page)));
 
 /* =====================================================
@@ -472,6 +479,12 @@ function startSync() {
 let syncSoon;
 function scheduleSync() { if (!settings.sync) return renderSyncPill(); clearTimeout(syncSoon); syncSoon = setTimeout(syncNow, 300); renderSyncPill(); }
 
+/* il pagamento (p) vince se è più recente, anche quando il resto della scheda è più vecchio:
+   così porta e cassa che scrivono insieme non si cancellano a vicenda */
+function mergePay(a, b) {
+  if (b && (b.pu || 0) > (a.pu || 0)) return { ...a, p: b.p ?? null, pu: b.pu, px: b.px };
+  return a;
+}
 async function syncNow(manual) {
   if (!settings.sync || sync.busy) { if (manual && !settings.sync) toast('Attiva prima "Sincronizza tra telefoni"', 'warn'); return; }
   if (!navigator.onLine) { sync.error = 'offline'; renderSyncPill(); if (manual) toast('Nessuna connessione: i dati verranno inviati appena torna', 'warn'); return; }
@@ -485,12 +498,19 @@ async function syncNow(manual) {
     let changed = false;
     Object.entries(res.recs || {}).forEach(([k, r]) => {
       if (!r || queue[k]) return;
-      if (!recs[k] || (r.u || 0) > (recs[k].u || 0)) { recs[k] = r; changed = true; }
+      const loc = recs[k];
+      if (!loc || (r.u || 0) > (loc.u || 0)) {
+        const m = mergePay(r, loc);
+        if (m !== r) { m.u = Date.now(); queue[k] = 1; }
+        recs[k] = m; changed = true;
+      } else if ((r.pu || 0) > (loc.pu || 0)) {
+        recs[k] = mergePay(loc, r); recs[k].u = Date.now(); queue[k] = 1; changed = true;
+      }
     });
     if (mergeAdded()) { prepare(); changed = true; }
     saveRecs();
     sync.last = Date.now(); sync.error = '';
-    if (changed) { renderCounts(); renderListSoft(); }
+    if (changed) { renderCounts(); renderListSoft(); window.cassaRefresh?.(); }
     if (manual) toast('Sincronizzato ✓');
   } catch (err) {
     console.error(err);
@@ -572,6 +592,7 @@ function renderAll() {
   renderCounts();
   renderSyncPill();
   if (has) renderList();
+  window.cassaRefresh?.();
 }
 
 function renderCounts() {
@@ -1426,6 +1447,7 @@ function modal({ title, text = '', body = '', ok = 'OK', cancel = 'Annulla', dan
   $('#mBody').innerHTML = body;
   const okBtn = $('#mOk');
   okBtn.textContent = ok;
+  okBtn.disabled = false;
   okBtn.className = 'btn ' + (single ? 'btn-ghost' : danger ? 'btn-danger' : 'btn-chrome');
   $('#mCancel').textContent = cancel;
   $('#mCancel').hidden = single;

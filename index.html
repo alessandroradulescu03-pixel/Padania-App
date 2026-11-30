@@ -168,6 +168,38 @@
     <button class="btn btn-dark btn-block mt" data-action="pdf">📄 Scarica riepilogo PDF</button>
   </main>
 
+  <!-- ===== PAGINA CASSA (postazione Cassa: sostituisce il Check-in) ===== -->
+  <main id="page-cassa" class="page" hidden>
+    <div class="progress-card cassa-card">
+      <div class="eyebrow">INCASSO</div>
+      <div class="big-count" id="cTot">€ 0,00</div>
+      <div class="cassa-split">
+        <span>💶 <b id="cCash">€ 0,00</b></span>
+        <span>💳 <b id="cPos">€ 0,00</b></span>
+        <span><i class="dot dot-ok"></i><b id="cPaidN">0</b> pagati</span>
+        <span><i class="dot dot-wait"></i><b id="cQueueN">0</b> in coda</span>
+      </div>
+    </div>
+    <button class="cap-banner cassa-setup" id="cSetup" data-action="cassaListino" hidden>🏷️ Prezzi di prova: <b>imposta il listino</b> prima dell'evento</button>
+    <button class="dup-banner late-banner" id="cLate" hidden></button>
+    <div class="cassa-jobs" id="cJobs" hidden></div>
+    <div class="sticky-tools">
+      <div class="search">
+        <span class="search-ico">⌕</span>
+        <input type="search" id="cSearch" placeholder="Cerca nome o targa…" autocomplete="off" enterkeyhint="search">
+      </div>
+      <div class="segmented two">
+        <button class="seg active" data-cq="queue">In coda <em id="cqN">0</em></button>
+        <button class="seg" data-cq="paid">Pagati <em id="cpN">0</em></button>
+      </div>
+    </div>
+    <ul class="people" id="cList"></ul>
+    <div class="cassa-foot">
+      <button class="btn btn-dark" data-action="cassaClose">🧾 Chiusura cassa</button>
+      <button class="btn btn-ghost" data-action="cassaListino">🏷️ Listino</button>
+    </div>
+  </main>
+
   <!-- ===== PAGINA PARCHEGGIO (vuota per ora) ===== -->
   <main id="page-parking" class="page" hidden>
     <h2 class="page-title display">Parcheggio</h2>
@@ -180,6 +212,8 @@
     <div class="group-label">Evento</div>
     <div class="menu">
       <button class="menu-item" data-action="openStats"><span class="mi-ico">▥</span><span><b>Statistiche</b><small>Ingressi, fasce orarie, operatori</small></span></button>
+      <button class="menu-item" data-action="cassaClose"><span class="mi-ico">🧾</span><span><b>Chiusura cassa</b><small>Incassi contanti / POS · Excel</small></span></button>
+      <button class="menu-item" data-action="cassaListino"><span class="mi-ico">🏷️</span><span><b>Listino cassa</b><small>🔒 Solo amministratore</small></span></button>
     </div>
 
     <div class="group-label">App</div>
@@ -394,5 +428,6 @@
 <div id="toast" role="status"></div>
 
 <script src="script.js" defer></script>
+<script src="cassa.js" defer></script>
 </body>
 </html>
