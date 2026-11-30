@@ -3,30 +3,58 @@
    Si attiva quando la postazione è "Cassa": il tab Check-in diventa Cassa.
    - Coda: chi ha fatto il check-in all'ingresso ma non ha ancora pagato
    - Incasso contanti / POS con extra, totale automatico e resto
-   - Braccialetto senza doppioni
+   - Merch con i prodotti dello shop del sito (prezzo automatico)
    - Ricevuta: la numera e la manda per mail lo script Google (PDF), si può anche stampare
    - Riepilogo incasso live, chiusura cassa ed export Excel
    - Anti-furbi: avvisa chi è entrato da più di X minuti e non è passato in cassa
 
    Il pagamento sta dentro recs[k].p e viaggia con la sincronizzazione già esistente:
-   p = { id, ts, m:'c'|'p', tot, it:[[voce,qta,prezzo]], e:email, b:braccialetto, op:cassiere,
+   p = { id, ts, m:'c'|'p', tot, it:[[voce,qta,prezzo]], e:email, op:cassiere,
          rn: n. ricevuta (dallo script), ms: mail 'q' in coda | 's' inviata | 'n' senza mail | 'e' errore }
    pu = ultima modifica del pagamento (serve per non perderlo se porta e cassa scrivono insieme)
    px = pagamenti annullati
    ===================================================== */
 
-const K_CASSA = 'pt4_cassa', K_JOBS = 'pt4_rjobs';
+const K_CASSA = 'pt4_cassa', K_JOBS = 'pt4_rjobs', K_SHOP = 'pt4_shop';
+/* Catalogo dello shop del sito (stesso script Google dello shop): il merch in cassa usa gli stessi prodotti e prezzi */
+const SHOP_URL = 'https://script.google.com/macros/s/AKfycbx0aCVeNQaC3Tz4yhLUIbR0TCuUzjzeMVPA_xzWqCJw-GiMRNzWOrU2bUPip8bFP5m0fg/exec';
+const SHOP_DEMO = [
+  { id: 'maglietta', nome: 'Maglietta Padania Tuning', prezzo: 15, taglie: ['S', 'M', 'L', 'XL'] },
+  { id: 'felpa', nome: 'Felpa Padania Tuning', prezzo: 25, taglie: ['S', 'M', 'L', 'XL'] },
+  { id: 'cappellino', nome: 'Cappellino Estivo', prezzo: 10, taglie: [] },
+  { id: 'cappellino-invernale', nome: 'Cappellino Invernale', prezzo: 10, taglie: [] },
+  { id: 'profumo', nome: 'Profumo Auto', prezzo: 1, taglie: [] },
+  { id: 'adesivo', nome: 'Adesivo Padania Tuning', prezzo: 1, taglie: [] },
+  { id: 'adesivo-grande', nome: 'Adesivo Grande Lunotto', prezzo: 20, taglie: [] },
+  { id: 'clipper', nome: 'Clipper', prezzo: 3, taglie: [] },
+  { id: 'portachiavi', nome: 'Portachiavi', prezzo: 3.5, taglie: [] }
+];
+let shopCat = load(K_SHOP, null) || SHOP_DEMO;
+async function loadShop() {
+  if (!navigator.onLine) return;
+  try {
+    const res = await fetch(SHOP_URL + '?azione=catalogo').then(r => r.json());
+    if (res.ok && res.prodotti?.length) {
+      shopCat = res.prodotti.map(p => ({
+        id: p.id, nome: p.nome, prezzo: +p.prezzo || 0,
+        taglie: (p.taglie || []).map(t => t.taglia).filter(t => t && !/^unica$/i.test(t))
+      }));
+      save(K_SHOP, shopCat);
+    }
+  } catch {}
+}
+const OLD_ITEMS = ['acc', 'pass', 'merch'];   // voci di prova delle versioni precedenti: non servono più
+const cleanItems = items => (items || []).filter(i => !OLD_ITEMS.includes(i.id));
 const CASSA_DEFAULT = {
   items: [
-    { id: 'veicolo', label: 'Ingresso veicolo', price: 10, base: true },
-    { id: 'acc', label: 'Accompagnatore', price: 5 },
-    { id: 'pass', label: 'Pass', price: 0 },
-    { id: 'merch', label: 'Merch', price: 20 }
+    { id: 'veicolo', label: 'Ingresso veicolo', price: 10, base: true }
   ],
   late: 10,          // minuti dopo cui scatta l'anti-furbi
   set: false         // diventa true quando l'admin salva il listino
 };
 let cassaCfg = load(K_CASSA, null) || { ...CASSA_DEFAULT, ricevuta: null };
+cassaCfg.items = cleanItems(cassaCfg.items);
+if (!cassaCfg.items.length) cassaCfg.items = CASSA_DEFAULT.items.map(i => ({ ...i }));
 let rJobs = load(K_JOBS, {});
 let cassaTab = 'queue', cassaQ = '';
 
@@ -79,7 +107,7 @@ function cassaRowHTML(r, d) {
   const due = p ? p.tot : dueFor(r);
   const mail = p ? ({ q: '<span class="tag warn-t">✉️ mail in coda</span>', s: '<span class="tag ok">✉️ inviata</span>', e: '<span class="tag bad-t">✉️ errore</span>', n: '<span class="tag">senza mail</span>' }[p.ms] || '') : '';
   const tags = p
-    ? `<span class="tag ok">${METODO[p.m] || ''} · ${fmtTime(p.ts)}</span>${p.rn ? `<span class="tag">N. ${esc(p.rn)}</span>` : ''}${p.b ? `<span class="tag">🎟 ${esc(p.b)}</span>` : ''}${mail}`
+    ? `<span class="tag ok">${METODO[p.m] || ''} · ${fmtTime(p.ts)}</span>${p.rn ? `<span class="tag">N. ${esc(p.rn)}</span>` : ''}${mail}`
     : everIn(r.k) ? `<span class="tag ${late ? 'bad-t' : 'warn-t'}">${late ? '⚠️ ' : ''}entrato ${agoTxt(lastInTs(r.k))}${byTxt(lastEntry(x, 'i'), x)}</span>`
       : `<span class="tag">Non ancora passato all'ingresso</span>`;
   return `<li class="person cq${p ? ' in' : ''}${late ? ' late' : ''}" data-ck="${esc(r.k)}">
@@ -140,21 +168,20 @@ $('#page-cassa').addEventListener('click', e => {
 function dueFor(r) {
   return cassaCfg.items.filter(i => i.base).reduce((s, i) => s + i.price * vehiclesOf(r), 0);
 }
-function bandUsed(b, exceptK) {
-  const n = norm(b);
-  if (!n) return null;
-  const hit = Object.entries(recs).find(([k, x]) => k !== exceptK && x?.p && norm(x.p.b) === n);
-  return hit ? (rowByKey(hit[0])?._name || 'un altro iscritto') : null;
-}
-
 async function openPay(k) {
   const r = rowByKey(k); if (!r) return;
   if (!(await confirmCat(r))) return;
   const items = cassaCfg.items.map(i => ({ ...i, qty: i.base ? vehiclesOf(r) : 0 }));
+  const merch = [];                 // [{ id, nome, taglia, prezzo, qty }]
+  let addQty = 1;
   const email = emailOf(r);
   const inTs = lastInTs(k);
   let method = '';
-  const total = () => items.reduce((s, i) => s + i.price * i.qty, 0);
+  const total = () => items.reduce((s, i) => s + i.price * i.qty, 0) + merch.reduce((s, m) => s + m.prezzo * m.qty, 0);
+  const prodOpts = shopCat.map((p, n) => `<option value="${n}">${esc(p.nome)} · ${euro(p.prezzo)}</option>`).join('');
+  const linesHTML = () => merch.length
+    ? merch.map((m, n) => `<div class="m-line"><span>${esc(m.nome)}${m.taglia ? ` <small>(${esc(m.taglia)})</small>` : ''} × ${m.qty}</span><b>${euro(m.prezzo * m.qty)}</b><button type="button" data-mx="${n}" aria-label="Togli">✕</button></div>`).join('')
+    : '';
   const body = `<div class="pay">
     <div class="p-tags">${everIn(k) ? `<span class="tag ok">Entrato ${agoTxt(inTs)}</span>` : '<span class="tag warn-t">Non ancora passato all\'ingresso: verrà segnato dentro</span>'}${r._cat ? `<span class="tag cat ${catClass(r._cat)}">${esc(r._cat)}</span>` : ''}</div>
     ${r._sub ? `<div class="pay-sub">${esc(r._sub)}</div>` : ''}
@@ -162,6 +189,18 @@ async function openPay(k) {
       <div><b>${esc(i.label)}</b><small>${euro(i.price)}</small></div>
       <div class="step"><button type="button" data-s="-1" aria-label="Meno">−</button><output>${i.qty}</output><button type="button" data-s="1" aria-label="Più">+</button></div>
     </div>`).join('')}</div>
+    <div class="merch">
+      <div class="merch-h">🛍️ Merch</div>
+      <div class="merch-add">
+        <select id="mProd"><option value="">Scegli un prodotto…</option>${prodOpts}</select>
+        <select id="mTaglia" hidden></select>
+        <div class="merch-row">
+          <div class="step"><button type="button" data-ms="-1" aria-label="Meno">−</button><output id="mQty">1</output><button type="button" data-ms="1" aria-label="Più">+</button></div>
+          <button type="button" class="btn btn-dark" id="mAdd" disabled>＋ Aggiungi</button>
+        </div>
+      </div>
+      <div class="merch-lines" id="mLines">${linesHTML()}</div>
+    </div>
     <div class="pay-tot"><span>Totale</span><b id="payTot">${euro(total())}</b></div>
     <div class="pay-m">
       <button type="button" data-m="c">💶 Contanti</button>
@@ -172,12 +211,10 @@ async function openPay(k) {
       <div class="pay-change">Resto <b id="payChange">—</b></div>
     </div>
     <label class="field"><span>Email per la ricevuta</span><input id="payMail" type="email" inputmode="email" value="${esc(email)}" placeholder="nome@email.it" autocomplete="off"></label>
-    <label class="field"><span>N° braccialetto / pass (facoltativo)</span><input id="payBand" inputmode="numeric" placeholder="Es. 0123" autocomplete="off"></label>
-    <div class="pay-warn" id="payBandWarn" hidden></div>
     <label class="pay-print"><input type="checkbox" id="payPrint"> 🖨️ Stampa anche la ricevuta</label>
   </div>`;
   const res = await modal({
-    title: '💰 ' + r._name, body, ok: `Incassa ${euro(total())}`,
+    title: '💰 ' + r._name, body, ok: 'Scegli Contanti o POS',
     onBody: b => {
       const upd = () => {
         const t = total();
@@ -185,16 +222,21 @@ async function openPay(k) {
         const g = parseFloat(String($('#payGiven').value).replace(',', '.'));
         $('#payChange').textContent = g >= 0 && $('#payGiven').value !== '' ? (g >= t ? euro(g - t) : `mancano ${euro(t - g)}`) : '—';
         $('#payChange').classList.toggle('neg', g < t);
-        const who = bandUsed($('#payBand').value, k);
-        $('#payBandWarn').hidden = !who;
-        $('#payBandWarn').textContent = who ? `⚠️ Braccialetto già dato a ${who}` : '';
         const m = $('#payMail').value.trim();
         const mailBad = !!m && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(m);
         $('#payMail').classList.toggle('bad', mailBad);
         const okB = $('#mOk');
-        okB.disabled = !method || !!who || mailBad;
+        okB.disabled = !method || mailBad;
         okB.textContent = !method ? 'Scegli Contanti o POS' : `Incassa ${euro(t)}`;
       };
+      const prodSel = () => {
+        const p = shopCat[$('#mProd').value];
+        const tg = $('#mTaglia');
+        tg.hidden = !(p && p.taglie.length);
+        tg.innerHTML = p && p.taglie.length ? p.taglie.map(t => `<option>${esc(t)}</option>`).join('') : '';
+        $('#mAdd').disabled = !p;
+      };
+      $('#mProd').addEventListener('change', prodSel);
       b.addEventListener('click', e => {
         const s = e.target.closest('[data-s]');
         if (s) {
@@ -203,6 +245,19 @@ async function openPay(k) {
           s.parentNode.querySelector('output').textContent = it.qty;
           upd(); return;
         }
+        const ms = e.target.closest('[data-ms]');
+        if (ms) { addQty = Math.max(1, Math.min(99, addQty + +ms.dataset.ms)); $('#mQty').textContent = addQty; return; }
+        if (e.target.closest('#mAdd')) {
+          const p = shopCat[$('#mProd').value]; if (!p) return;
+          const taglia = p.taglie.length ? $('#mTaglia').value : '';
+          const same = merch.find(m => m.id === p.id && m.taglia === taglia);
+          if (same) same.qty += addQty; else merch.push({ id: p.id, nome: p.nome, taglia, prezzo: p.prezzo, qty: addQty });
+          addQty = 1; $('#mQty').textContent = 1;
+          $('#mProd').value = ''; prodSel();
+          $('#mLines').innerHTML = linesHTML(); upd(); return;
+        }
+        const mx = e.target.closest('[data-mx]');
+        if (mx) { merch.splice(+mx.dataset.mx, 1); $('#mLines').innerHTML = linesHTML(); upd(); return; }
         const m = e.target.closest('[data-m]');
         if (m) {
           method = m.dataset.m;
@@ -213,16 +268,18 @@ async function openPay(k) {
         }
       });
       $('#payGiven').addEventListener('input', upd);
-      $('#payBand').addEventListener('input', upd);
       $('#payMail').addEventListener('input', upd);
       upd();
     }
   });
   if (!res.ok) return;
-  const band = $('#payBand').value.trim();
   const mail = $('#payMail').value.trim();
   const printIt = $('#payPrint').checked;
-  doPay(k, { m: method, it: items.filter(i => i.qty > 0).map(i => [i.label, i.qty, i.price, i.base ? 1 : 0]), tot: total(), e: mail, b: band });
+  const it = [
+    ...items.filter(i => i.qty > 0).map(i => [i.label, i.qty, i.price, i.base ? 1 : 0]),
+    ...merch.map(m => [m.nome + (m.taglia ? ` (${m.taglia})` : ''), m.qty, m.prezzo, 0])
+  ];
+  doPay(k, { m: method, it, tot: total(), e: mail });
   feedback('ok');
   toast(`💰 ${euro(total())} · ${r._name}`, '', 'Annulla', () => undoPay(k));
   renderCassa();
@@ -233,7 +290,7 @@ function doPay(k, data) {
   const r = base(k), now = Date.now();
   if (!r.t || r.o) { if (!r.t) r.t = now; r.o = 0; (r.l ||= []).push([now, 'i', operator()]); if (!r.v) r.v = 'Cassa'; }
   const id = k + '-' + now.toString(36);
-  r.p = { id, ts: now, m: data.m, tot: Math.round(data.tot * 100) / 100, it: data.it, e: data.e, b: data.b, op: operator(), rn: '', ms: data.e ? 'q' : 'n' };
+  r.p = { id, ts: now, m: data.m, tot: Math.round(data.tot * 100) / 100, it: data.it, e: data.e, op: operator(), rn: '', ms: data.e ? 'q' : 'n' };
   r.pu = now;
   touch(k, r);
   queueJob(k, r);
@@ -254,7 +311,7 @@ async function paidMenu(k) {
   const res = await modal({
     title: r._name, text: '', single: true, ok: 'Chiudi',
     body: `<div class="detail">
-      <div class="p-tags"><span class="tag ok">${METODO[p.m]} · ${fmtTime(p.ts)}</span>${p.rn ? `<span class="tag">Ricevuta N. ${esc(p.rn)}</span>` : '<span class="tag warn-t">N. ricevuta in arrivo</span>'}${p.b ? `<span class="tag">🎟 ${esc(p.b)}</span>` : ''}</div>
+      <div class="p-tags"><span class="tag ok">${METODO[p.m]} · ${fmtTime(p.ts)}</span>${p.rn ? `<span class="tag">Ricevuta N. ${esc(p.rn)}</span>` : '<span class="tag warn-t">N. ricevuta in arrivo</span>'}</div>
       <ul class="recent pay-det">${det}<li class="tot"><span>Totale</span><time>${euro(p.tot)}</time></li></ul>
       <div class="d-via">Cassiere: <b>${esc(p.op || '—')}</b> · Mail: <b>${p.e ? esc(p.e) : 'nessuna'}</b> ${({ q: '(in coda)', s: '(inviata ✓)', e: '(errore)', n: '' }[p.ms] || '')}</div>
       <div class="d-actions">
@@ -301,7 +358,7 @@ async function voidPay(k) {
    Funziona anche offline: la ricevuta resta in coda e parte appena torna la rete. */
 function queueJob(k, r, resend) {
   const p = r.p;
-  rJobs[p.id] = { id: p.id, k, name: rowByKey(k)?._name || '', sub: rowByKey(k)?._sub || '', email: p.e, it: p.it, tot: p.tot, m: p.m, b: p.b, op: p.op, ts: p.ts, resend: !!resend, sent: false, rn: p.rn || '' };
+  rJobs[p.id] = { id: p.id, k, name: rowByKey(k)?._name || '', sub: rowByKey(k)?._sub || '', email: p.e, it: p.it, tot: p.tot, m: p.m, op: p.op, ts: p.ts, resend: !!resend, sent: false, rn: p.rn || '' };
   saveJobs();
   setTimeout(processJobs, 200);
 }
@@ -324,7 +381,7 @@ async function processJobs() {
         r.p.ms = !j.email ? 'n' : res.sent ? 's' : 'e';
         r.pu = Math.max(r.pu || 0, Date.now());
         r.u = Date.now(); r.d = settings.device;
-        recs[j.k] = r; queue[j.k] = 1; saveRecs(); scheduleSync();
+        recs[j.k] = r; queue[j.k] = 1; saveRecs(); window.sbQueueAdd?.(j.k); scheduleSync();
         if (res.mailError) toast(`✉️ Mail non inviata: ${res.mailError}`, 'err');
       }
       delete rJobs[id]; saveJobs();
@@ -363,7 +420,6 @@ async function printReceipt(k, fresh) {
     <div>${d.toLocaleDateString('it-IT')} ${fmtTime(p.ts)}</div>
     <div>${esc(r?._name || '')}</div>
     ${r?._sub ? `<div class="s">${esc(r._sub)}</div>` : ''}
-    ${p.b ? `<div class="s">Braccialetto: ${esc(p.b)}</div>` : ''}
     <hr>
     <table>${rows}<tr class="tot"><td>TOTALE</td><td>${euro(p.tot)}</td></tr></table>
     <div class="s">Pagamento: ${p.m === 'c' ? 'Contanti' : 'POS'} · Cassiere: ${esc(p.op || '')}</div>
@@ -406,11 +462,11 @@ async function closeCassa() {
 function exportCassa() {
   if (!list) return toast('Nessuna lista', 'err');
   if (typeof XLSX === 'undefined') return toast('Libreria Excel non caricata', 'err');
-  const aoa = [['N. ricevuta', 'Data', 'Ora', 'Nome', 'Veicolo / info', 'Dettaglio', 'Totale €', 'Metodo', 'Braccialetto', 'Cassiere', 'Email', 'Mail', 'Stato']];
+  const aoa = [['N. ricevuta', 'Data', 'Ora', 'Nome', 'Veicolo / info', 'Dettaglio', 'Totale €', 'Metodo', 'Cassiere', 'Email', 'Mail', 'Stato']];
   const line = (r, p, stato) => {
     const d = new Date(p.ts);
     aoa.push([p.rn || '', d.toLocaleDateString('it-IT'), fmtTime(p.ts), r._name, r._sub, (p.it || []).map(i => `${i[0]} x${i[1]}`).join(', '), +p.tot || 0,
-      p.m === 'c' ? 'Contanti' : 'POS', p.b || '', p.op || '', p.e || '', ({ q: 'in coda', s: 'inviata', e: 'errore', n: '' }[p.ms] || ''), stato]);
+      p.m === 'c' ? 'Contanti' : 'POS', p.op || '', p.e || '', ({ q: 'in coda', s: 'inviata', e: 'errore', n: '' }[p.ms] || ''), stato]);
   };
   const all = [];
   list.rows.forEach(r => { const x = recs[r.k]; if (x?.p) all.push([r, x.p, 'Pagato']); (x?.px || []).forEach(p => all.push([r, p, 'ANNULLATO'])); });
@@ -462,7 +518,7 @@ async function loadCassaCfg() {
   if (!settings.url || !staffKey() || !navigator.onLine) return;
   try {
     const res = await api({ action: 'config' });
-    if (res.cassa && res.cassa.items) cassaCfg = { ...cassaCfg, ...res.cassa };
+    if (res.cassa && res.cassa.items) { cassaCfg = { ...cassaCfg, ...res.cassa }; cassaCfg.items = cleanItems(cassaCfg.items); }
     if (res.ricevuta) cassaCfg.ricevuta = res.ricevuta;
     saveCassa(); window.cassaRefresh();
   } catch {}
@@ -475,5 +531,6 @@ Object.assign(ACTIONS, {
 });
 
 /* avvio */
-setTimeout(() => { loadCassaCfg(); processJobs(); }, 1500);
+setTimeout(() => { loadCassaCfg(); processJobs(); loadShop(); }, 1500);
+setInterval(loadShop, 30 * 60000);
 setInterval(loadCassaCfg, 5 * 60000);

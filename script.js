@@ -22,7 +22,7 @@ const DEFAULT_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbweHwQuH_P4c
 
 const K_LIST = 'pt4_list', K_RECS = 'pt4_recs', K_QUEUE = 'pt4_queue', K_SET = 'pt4_settings', K_KEY = 'pt4_key';
 /* Versione dell'app: AUMENTALA a ogni modifica, così i telefoni si accorgono dell'aggiornamento */
-const APP_VERSION = '4.9';
+const APP_VERSION = '5.0';
 const PAGE = 60;
 const SYNC_EVERY = 2500;          // ogni 2,5 s chiede "è cambiato qualcosa?" (risposta leggerissima)
 
@@ -200,7 +200,7 @@ function showAuth(show, afterPassword) {
   $('#auth').classList.toggle('hide', !show);
   if (show) { renderBioBtn(); if (!bioReady()) setTimeout(() => $('#authInput').focus(), 350); }
   else {
-    requestWake(); startSync();
+    requestWake(); startSync(); window.sbStart?.();
     setTimeout(async () => {
       if (needsOperator()) await askOperator();
       if (afterPassword) await offerBio();
@@ -501,10 +501,10 @@ async function syncNow(manual) {
       const loc = recs[k];
       if (!loc || (r.u || 0) > (loc.u || 0)) {
         const m = mergePay(r, loc);
-        if (m !== r) { m.u = Date.now(); queue[k] = 1; }
+        if (m !== r) { m.u = Date.now(); queue[k] = 1; window.sbQueueAdd?.(k); }
         recs[k] = m; changed = true;
       } else if ((r.pu || 0) > (loc.pu || 0)) {
-        recs[k] = mergePay(loc, r); recs[k].u = Date.now(); queue[k] = 1; changed = true;
+        recs[k] = mergePay(loc, r); recs[k].u = Date.now(); queue[k] = 1; window.sbQueueAdd?.(k); changed = true;
       }
     });
     if (mergeAdded()) { prepare(); changed = true; }
@@ -525,6 +525,13 @@ window.addEventListener('offline', renderSyncPill);
 
 function renderSyncPill() {
   const pill = $('#syncPill');
+  if (window.sbLive?.()) {            // Supabase collegato: tempo reale
+    const p = window.sbPending();
+    pill.hidden = false;
+    pill.className = 'sync-pill ' + (p ? 'warn' : 'ok');
+    pill.textContent = p ? `⚡ ${p} da inviare` : '⚡ Live';
+    return;
+  }
   if (!settings.sync) { pill.hidden = true; return; }
   pill.hidden = false;
   const pending = Object.keys(queue).length;
@@ -744,7 +751,7 @@ function touch(k, r) {
   r.u = Date.now(); r.d = settings.device;
   r.nm = rowByKey(k)?._name || r.a?.name || r.nm || '';   // nome, serve allo schermo live
   recs[k] = r; queue[k] = 1;
-  saveRecs(); scheduleSync();
+  saveRecs(); window.sbQueueAdd?.(k); scheduleSync();
 }
 const base = k => JSON.parse(JSON.stringify(recs[k] || { t: 0, o: 0, n: '', v: '', l: [] }));
 
@@ -764,7 +771,7 @@ function undo() {
   const { k, prev } = lastAction;
   const r = prev || { t: 0, o: 0, n: '', v: '', l: [] };
   r.u = Date.now(); r.d = settings.device;
-  recs[k] = r; queue[k] = 1; saveRecs(); scheduleSync();
+  recs[k] = r; queue[k] = 1; saveRecs(); window.sbQueueAdd?.(k); scheduleSync();
   lastAction = null;
   renderCounts(); renderList();
   toast('Operazione annullata', 'warn');
@@ -1200,7 +1207,7 @@ const ACTIONS = {
     const r = await modal({ title: 'Azzerare i check-in?', text: settings.sync ? 'Cancella ingressi, uscite e note su TUTTI i telefoni collegati. Non si può annullare.' : 'Tutti gli ingressi e le note verranno cancellati. La lista resta. Non si può annullare.', ok: 'Azzera', danger: true });
     if (!r.ok) return;
     const now = Date.now();
-    Object.keys(recs).forEach(k => { recs[k] = { t: 0, o: 0, n: '', v: '', l: [], a: recs[k].a, u: now, d: settings.device }; queue[k] = 1; });
+    Object.keys(recs).forEach(k => { recs[k] = { t: 0, o: 0, n: '', v: '', l: [], a: recs[k].a, u: now, d: settings.device }; queue[k] = 1; window.sbQueueAdd?.(k); });
     saveRecs(); scheduleSync(); lastAction = null; renderAll();
     toast('Check-in azzerati', 'warn');
   },
@@ -1212,7 +1219,7 @@ const ACTIONS = {
     renderAll(); showPage('checkin');
     toast('Dati cancellati', 'warn');
   },
-  logout() { try { sessionStorage.removeItem('ptAuthed'); sessionStorage.removeItem('ptAdmin'); } catch {} clearInterval(sync.timer); showAuth(true); },
+  logout() { try { sessionStorage.removeItem('ptAuthed'); sessionStorage.removeItem('ptAdmin'); } catch {} clearInterval(sync.timer); window.sbStop?.(); showAuth(true); },
   deviceName: () => askOperator(true),
   openStats: () => showPage('stats'),
   backTools: () => showPage('tools'),
@@ -1256,7 +1263,7 @@ $('#restoreInput').addEventListener('change', async e => {
       Object.entries(data.state.in || {}).forEach(([k, t]) => { recs[k] = { t, o: 0, n: '', v: '', l: [[t, 'i']], u: now }; });
       Object.entries(data.state.notes || {}).forEach(([k, n]) => { recs[k] = { ...(recs[k] || { t: 0, o: 0, v: '', l: [] }), n, u: now }; });
     }
-    Object.keys(recs).forEach(k => { queue[k] = 1; });
+    Object.keys(recs).forEach(k => { queue[k] = 1; window.sbQueueAdd?.(k); });
     mergeAdded(); prepare(); saveList(); saveRecs(); scheduleSync();
     lastAction = null; shown = PAGE;
     renderAll(); showPage('checkin');
