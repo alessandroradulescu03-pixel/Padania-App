@@ -341,7 +341,6 @@ async function resendMail(k) {
 }
 
 async function voidPay(k) {
-  if (!(await requireAdmin())) return;
   const r = base(k), name = rowByKey(k)?._name || '';
   const ok = await modal({ title: 'Annullare il pagamento?', text: `${name} · ${euro(r.p.tot)} ${METODO[r.p.m]}. Torna in coda e la ricevuta viene segnata come annullata.`, ok: 'Annulla pagamento', danger: true, cancel: 'Indietro' });
   if (!ok.ok) return;
