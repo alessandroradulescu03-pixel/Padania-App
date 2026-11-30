@@ -482,9 +482,8 @@ function exportCassa() {
   toast('Excel incassi esportato 📊');
 }
 
-/* ─── LISTINO (solo admin) · condiviso tra le casse tramite lo script Google ─── */
+/* ─── LISTINO · lo può modificare chiunque sia in cassa · condiviso tra le casse tramite lo script Google ─── */
 async function editListino() {
-  if (!(await requireAdmin())) return;
   const items = cassaCfg.items.map(i => ({ ...i }));
   const rowsHTML = () => items.map((i, n) => `<div class="lst-row" data-i="${n}">
       <input class="lst-l" value="${esc(i.label)}" placeholder="Voce" maxlength="40">
