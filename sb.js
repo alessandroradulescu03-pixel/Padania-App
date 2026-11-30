@@ -61,7 +61,7 @@ async function sbStart(pw) {
       .subscribe(st => {
         const was = sbOn;
         sbOn = st === 'SUBSCRIBED';
-        if (sbOn && !was) { sbReload(); sbFlush(); setTimeout(() => { window.loadCassaCfg?.(); window.processJobs?.(); }, 300); }
+        if (sbOn && !was) { sbReload(); sbFlush(); setTimeout(() => { window.loadCassaCfg?.(); window.processJobs?.(); window.pkOnLive?.(); }, 300); }
         renderSyncPill();
       });
   } catch (e) { console.warn('Supabase:', e); sbErr = 'err'; }

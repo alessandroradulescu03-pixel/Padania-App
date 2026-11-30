@@ -202,7 +202,35 @@
 
   <!-- ===== PAGINA PARCHEGGIO (vuota per ora) ===== -->
   <main id="page-parking" class="page" hidden>
-    <h2 class="page-title display">Parcheggio</h2>
+    <div class="pk-head">
+      <div>
+        <div class="eyebrow" id="pkName">PARCHEGGIO</div>
+        <div class="pk-count"><span class="pk-free"><i></i><b id="pkFree">0</b> liberi</span><span class="pk-occ"><i></i><b id="pkOcc">0</b> occupati</span></div>
+      </div>
+      <div class="pk-actions">
+        <button class="btn btn-dark" id="pkEditBtn">✏️ Modifica</button>
+        <button class="btn btn-ghost" id="pkMapsBtn" aria-label="Mappe">🗺️</button>
+      </div>
+    </div>
+    <div class="pk-zones" id="pkZones"></div>
+    <div class="pk-wrap" id="pkWrap">
+      <svg id="pkSvg" xmlns="http://www.w3.org/2000/svg">
+        <defs><pattern id="pkGrid" width="50" height="50" patternUnits="userSpaceOnUse"><path d="M50 0H0V50" fill="none" stroke="rgba(255,255,255,.06)" stroke-width="1"/></pattern></defs>
+        <g id="pkView">
+          <rect id="pkBg" width="1200" height="900" fill="url(#pkGrid)"/>
+          <image id="pkImg" preserveAspectRatio="none"/>
+          <g id="pkSpots"></g>
+          <g id="pkMarks"></g>
+        </g>
+      </svg>
+      <div class="pk-empty" id="pkEmpty"><div class="welcome-art">🅿️</div><b>Nessuna mappa</b><span>Tocca 🗺️ per creare la mappa del piazzale</span></div>
+      <div class="pk-zoom"><button data-z="1" aria-label="Zoom avanti">＋</button><button data-z="-1" aria-label="Zoom indietro">－</button><button data-z="0" aria-label="Adatta">⤢</button></div>
+    </div>
+    <div class="pk-editbar" id="pkEditBar" hidden>
+      <div class="pk-hint" id="pkHint"></div>
+      <div id="pkTools"></div>
+    </div>
+    <input type="file" id="pkFile" accept="image/*" hidden>
   </main>
 
   <!-- ===== PAGINA STRUMENTI ===== -->
@@ -431,5 +459,6 @@
 <script src="script.js" defer></script>
 <script src="sb.js" defer></script>
 <script src="cassa.js" defer></script>
+<script src="parcheggio.js" defer></script>
 </body>
 </html>

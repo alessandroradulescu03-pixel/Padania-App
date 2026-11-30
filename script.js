@@ -22,7 +22,7 @@ const DEFAULT_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbweHwQuH_P4c
 
 const K_LIST = 'pt4_list', K_RECS = 'pt4_recs', K_QUEUE = 'pt4_queue', K_SET = 'pt4_settings', K_KEY = 'pt4_key';
 /* Versione dell'app: AUMENTALA a ogni modifica, così i telefoni si accorgono dell'aggiornamento */
-const APP_VERSION = '5.3';
+const APP_VERSION = '5.4';
 const PAGE = 60;
 const SYNC_EVERY = 2500;          // ogni 2,5 s chiede "è cambiato qualcosa?" (risposta leggerissima)
 
@@ -341,6 +341,7 @@ function applyRole() {
 }
 function setRole(r) {
   settings.role = r; saveSettings(); applyRole();
+  if (r === 'parcheggio') { curPage = 'parking'; showPage('parking'); }
 }
 async function askRole() {
   const res = await modal({ title: 'Postazione', text: 'Dove sei durante l\'evento?', body: rolePicker(settings.role), ok: 'Conferma' });
@@ -378,6 +379,7 @@ function showPage(p) {
   if (p === 'stats') renderStats();
   if (p === 'tools') renderOnline();
   if (id === 'cassa') window.cassaRefresh?.();
+  if (id === 'parking') window.pkShow?.();
 }
 let curPage = 'checkin';
 $$('.tab').forEach(t => t.addEventListener('click', () => { curPage = t.dataset.page; }));
