@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=5.8">
+<link rel="stylesheet" href="style.css?v=5.9">
 <link rel="stylesheet" href="natale.css">
 <script src="natale.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
@@ -67,8 +67,8 @@
     <section class="welcome" id="welcome">
       <div class="welcome-art">🏁</div>
       <h2 class="display">Pronti a partire</h2>
-      <p>Scarica gli iscritti direttamente dal sito, oppure carica un file Excel / CSV.</p>
-      <button class="btn btn-chrome btn-lg" data-action="loadOnline">🌐 Scarica iscritti dal sito</button>
+      <p>Scarica i selezionati direttamente dall'admin del sito, oppure carica un file Excel / CSV.</p>
+      <button class="btn btn-chrome btn-lg" data-action="loadOnline">🌐 Scarica selezionati dal sito</button>
       <label for="fileInput" class="btn btn-lg btn-dark">📥 Carica file Excel / CSV</label>
       <button class="btn btn-ghost" data-action="restore">♻️ Ripristina un backup</button>
     </section>
@@ -254,7 +254,7 @@
       <div class="online-status"><i id="onlineDot"></i><div><b id="onlineTitle">Non collegato</b><small id="onlineSub">Funziona solo su questo telefono</small></div></div>
     </div>
     <div class="menu">
-      <button class="menu-item" data-action="loadOnline"><span class="mi-ico">🌐</span><span><b>Scarica / aggiorna iscritti dal sito</b><small>Dal Foglio Google delle iscrizioni</small></span></button>
+      <button class="menu-item" data-action="loadOnline"><span class="mi-ico">🌐</span><span><b>Scarica / aggiorna selezionati dal sito</b><small>Solo i Selezionati dell'admin · si aggiorna da solo</small></span></button>
       <div class="menu-item static"><span class="mi-ico">🔁</span><span><b>Sincronizza tra telefoni</b><small>Tutti vedono gli stessi check-in</small></span>
         <label class="switch"><input type="checkbox" id="syncToggle"><i></i></label></div>
       <button class="menu-item" data-action="syncNow"><span class="mi-ico">⚡</span><span><b>Sincronizza adesso</b><small id="lastSyncTxt">Mai sincronizzato</small></span></button>
@@ -304,7 +304,7 @@
         <li><b>Accedi</b> con la password dello staff e scrivi <b>il tuo nome</b>: verrà firmato su ogni ingresso e uscita che registri. Puoi cambiarlo in <i>Strumenti → Il tuo nome</i>.</li>
         <li><b>Attiva Face ID</b> (o l'impronta su Android) quando l'app te lo propone: le volte dopo basta toccare <b>“Entra con Face ID”</b>. La password funziona sempre come riserva.</li>
         <li>Imposta la <b>capienza massima</b> in <i>Strumenti</i> se c'è un limite di posti.</li>
-        <li><b>Scarica gli iscritti dal sito</b> (serve internet): arrivano dal Foglio Google delle iscrizioni. In alternativa puoi caricare un file Excel o CSV.</li>
+        <li><b>Scarica i selezionati dal sito</b> (serve internet): arrivano solo le persone che nell'admin del sito hai messo tra i <b>Selezionati</b>, e la lista si aggiorna da sola quando ne selezioni o scarti altre. In alternativa puoi caricare l'Excel scaricato dall'admin.</li>
         <li>Fallo su <b>ogni telefono dello staff</b>: la sincronizzazione si attiva da sola.</li>
       </ol>
 
@@ -456,9 +456,9 @@
 <div id="toast" role="status"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js" defer></script>
-<script src="script.js?v=5.8" defer></script>
-<script src="sb.js?v=5.8" defer></script>
-<script src="cassa.js?v=5.8" defer></script>
-<script src="parcheggio.js?v=5.8" defer></script>
+<script src="script.js?v=5.9" defer></script>
+<script src="sb.js?v=5.9" defer></script>
+<script src="cassa.js?v=5.9" defer></script>
+<script src="parcheggio.js?v=5.9" defer></script>
 </body>
 </html>

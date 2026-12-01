@@ -54,6 +54,7 @@ async function sbStart(pw) {
     await sbReload(true);
     sbChan?.unsubscribe();
     sbChan = sb.channel('pt-checkin')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'iscrizioni' }, () => window.listaCambiata?.())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'checkin' }, pl => {
         const row = pl.new;
         if (row && row.k && applyRemote(row.k, row.r)) afterRemote();
@@ -146,11 +147,57 @@ window.sbConfigSet = async (key, value) => {
 };
 window.sbStop = sbStop;
 
+/* =====================================================
+   ISCRITTI DAL SITO: SOLO I SELEZIONATI DELL'ADMIN
+   Stesse colonne dell'Excel dell'admin ("Per l'app check-in"):
+   Codice = chiave fissa della persona, QR N = codice di ogni auto
+   ===================================================== */
+async function sbPronto() {
+  if (!window.supabase) throw new Error('Supabase non caricato: serve connessione');
+  sb ||= window.supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, storageKey: 'pt4_sb_auth', autoRefreshToken: true } });
+  const { data: { session } } = await sb.auth.getSession();
+  if (session) return;
+  const p = staffKey();
+  if (!p) throw new Error('Rifai il login nell\'app');
+  const { error } = await sb.auth.signInWithPassword({ email: SB_STAFF, password: p });
+  if (error) throw new Error('Password staff non accettata da Supabase');
+}
+window.sbListaSelezionati = async () => {
+  await sbPronto();
+  const { data, error } = await sb.from('iscrizioni')
+    .select('codice,nome,cognome,telefono,stato,veicoli,club,note_admin,evento,created_at')
+    .eq('stato', 'Selezionato').order('created_at', { ascending: false });
+  if (error) throw new Error(error.message);
+  // solo l'evento più recente (quello in corso)
+  const evento = data[0]?.evento || '';
+  const rows = data.filter(r => r.evento === evento)
+    .sort((a, b) => (a.cognome || '').localeCompare(b.cognome || '', 'it') || (a.nome || '').localeCompare(b.nome || '', 'it'));
+  const auto = r => Array.isArray(r.veicoli) ? r.veicoli : [];
+  const pilota = (v, r) => v?.pilota && (v.pilota.nome || v.pilota.cognome) ? v.pilota : r;
+  const maxAuto = Math.max(1, ...rows.map(r => auto(r).length));
+  const headers = ['Codice', 'Nome', 'Cognome', 'Telefono', 'Stato'];
+  for (let i = 1; i <= maxAuto; i++) headers.push('Veicolo ' + i, 'Targa ' + i, 'QR ' + i, 'Pilota ' + i, 'Tel. pilota ' + i);
+  headers.push('Club', 'Note');
+  const out = rows.map(r => {
+    const x = [r.codice || '', r.nome || '', r.cognome || '', r.telefono || '', r.stato || ''];
+    for (let i = 0; i < maxAuto; i++) {
+      const v = auto(r)[i], p = v ? pilota(v, r) : null;
+      x.push(v ? [v.marca, v.modello].filter(Boolean).join(' ') : '', v ? String(v.targa || '').toUpperCase() : '',
+             v && r.codice ? r.codice + '-' + (i + 1) : '',
+             p ? `${p.nome || ''} ${p.cognome || ''}`.trim() : '', p ? p.telefono || '' : '');
+    }
+    x.push(r.club || '', r.note_admin || '');
+    return x;
+  });
+  return { name: 'Selezionati · ' + (evento.split(' — ')[0] || 'sito'), headers, rows: out };
+};
+
 window.addEventListener('online', () => setTimeout(() => sbOn ? sbFlush() : sbStart(), 800));
 window.addEventListener('offline', () => { sbOn = false; renderSyncPill(); });
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible' || !isAuthed()) return;
   if (!sbOn) sbStart(); else { sbReload(); sbFlush(); }   // il telefono si è risvegliato: riallinea subito
+  if (list?.source === 'online' && Date.now() - list.loadedAt > 60000) loadOnline(true);   // e riprende i selezionati
 });
 
 if (isAuthed()) sbStart();

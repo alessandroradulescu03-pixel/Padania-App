@@ -23,7 +23,7 @@ const DEFAULT_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbweHwQuH_P4c
 const K_LIST = 'pt4_list', K_RECS = 'pt4_recs', K_QUEUE = 'pt4_queue', K_SET = 'pt4_settings', K_KEY = 'pt4_key';
 /* Versione dell'app: AUMENTALA a ogni modifica, così i telefoni si accorgono dell'aggiornamento
    (e cambia anche i ?v=… in index.html: obbliga i telefoni a riscaricare i file) */
-const APP_VERSION = '5.8';
+const APP_VERSION = '5.9';
 const PAGE = 60;
 const SYNC_EVERY = 2500;          // ogni 2,5 s chiede "è cambiato qualcosa?" (risposta leggerissima)
 
@@ -90,7 +90,7 @@ function detectColumns(headers) {
 
   const cat = find(/^(stato|status|categoria|tipo|pass|ticket|biglietto)$/);
   const skip = new Set([nome, cognome, cat]);
-  const boring = /(timestamp|data invio|^data$|privacy|consenso|accetto|^evento$|^foto|modifiche|come ci conosce|n\.? ?veicoli)/;
+  const boring = /(timestamp|data invio|^data$|privacy|consenso|accetto|^evento$|^foto|modifiche|come ci conosce|n\.? ?veicoli|^codice$|^qr ?\d*$|^tel\.? pilota)/;
   const priority = /(veicolo|targa|auto|modello|macchina|marca|club|team)/;
   const rest = h.map((x, i) => i).filter(i => !skip.has(i) && !boring.test(h[i]));
   const info = [...rest.filter(i => priority.test(h[i])), ...rest.filter(i => !priority.test(h[i]))];
@@ -422,24 +422,34 @@ $('#fileInput').addEventListener('change', async e => {
   } catch (err) { console.error(err); toast('File non valido o danneggiato', 'err'); }
 });
 
+/* Iscritti dal sito: SOLO i Selezionati dell'area admin (Supabase).
+   Si riaggiorna da solo quando nell'admin selezioni o scarti qualcuno. */
 async function loadOnline(silent) {
-  if (!settings.url) { if (!silent) toast('Manca l\'indirizzo dello script', 'err'); return; }
-  if (!silent) toast('Scarico gli iscritti…');
+  if (!window.sbListaSelezionati) { if (!silent) toast('Collegamento al sito non pronto, riprova', 'err'); return; }
+  if (!silent) toast('Scarico i selezionati…');
   try {
-    const res = await api({ action: 'list' });
-    if (!res.rows) throw new Error('Risposta senza iscritti');
-    const before = list ? list.rows.length : 0;
-    const n = setList(res.name || 'Iscrizioni', 'online', res.headers, res.rows, silent);
-    if (!settings.sync) { settings.sync = true; saveSettings(); startSync(); }
-    syncNow();
-    if (!silent) toast(`🌐 ${n} iscritti scaricati dal sito`);
-    else if (n > before && before) toast(`🌐 ${n - before} nuovi iscritti`);
+    const res = await window.sbListaSelezionati();
+    const before = list?.source === 'online' ? list.rows.length : 0;
+    if (!res.rows.length && !silent) {
+      toast('Nessun selezionato nell\'admin per ora', 'warn');
+      return;
+    }
+    const n = setList(res.name, 'online', res.headers, res.rows, silent);
+    if (!silent) toast(`🌐 ${n} selezionati scaricati dal sito`);
+    else if (n !== before) toast(n > before ? `🌐 ${n - before} nuovi selezionati` : `🌐 Lista aggiornata: ${n} selezionati`);
   } catch (err) {
     console.error(err);
-    if (!silent) toast(apiErrorText(err), 'err');
+    if (!silent) toast(err.message || 'Collegamento non riuscito', 'err');
     else if (list) list.loadedAt = Date.now();   // riprova tra 5 minuti
   }
 }
+// cambi nell'admin (selezionato / scartato / nuova iscrizione): riscarica la lista dopo 2 secondi
+let listaSoon;
+window.listaCambiata = () => {
+  if (list?.source !== 'online') return;
+  clearTimeout(listaSoon);
+  listaSoon = setTimeout(() => { if ($('#modal').hidden && $('#scanner').hidden) loadOnline(true); else window.listaCambiata(); }, 2000);
+};
 
 /* =====================================================
    SINCRONIZZAZIONE (script Google)
@@ -1039,12 +1049,17 @@ function findByCode(text) {
   }
   return null;
 }
+/* dalla colonna letta (Targa N o QR N) risale all'auto: "Audi RS3 · EF456GH · guida Laura Bianchi" */
 function vehicleFor(r, i) {
   const h = norm(list.headers[i]);
-  const m = h.match(/^targa ?(\d*)$/);
+  const m = h.match(/^(targa|qr) ?(\d*)$/);
   if (!m) return '';
-  const vc = list.headers.findIndex(x => norm(x) === ('veicolo ' + m[1]).trim() || (!m[1] && /^(veicolo|auto|modello)$/.test(norm(x))));
-  return [vc >= 0 ? r.c[vc] : '', r.c[i]].filter(Boolean).join(' · ');
+  const n = m[2];
+  const col = nome => list.headers.findIndex(x => norm(x) === (nome + ' ' + n).trim());
+  const vc = list.headers.findIndex(x => norm(x) === ('veicolo ' + n).trim() || (!n && /^(veicolo|auto|modello)$/.test(norm(x))));
+  const tc = m[1] === 'targa' ? i : col('targa');
+  const pc = col('pilota');
+  return [vc >= 0 ? r.c[vc] : '', tc >= 0 ? r.c[tc] : '', pc >= 0 && r.c[pc] ? 'guida ' + r.c[pc] : ''].filter(Boolean).join(' · ');
 }
 
 function onScan(text) {
