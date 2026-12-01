@@ -296,12 +296,21 @@ function doPay(k, data) {
   queueJob(k, r);
   renderCounts();
 }
+/* "Annulla" subito dopo l'incasso: toglie il pagamento SEGNANDO l'orario (pu),
+   così nessun altro telefono o il server lo rimette indietro */
 function undoPay(k) {
-  const p = recs[k]?.p;
-  if (p && rJobs[p.id] && !rJobs[p.id].sent) { delete rJobs[p.id]; saveJobs(); }
-  else if (p) voidOnServer(p);
-  undo();
-  renderCassa();
+  const cur = recs[k], p = cur?.p;
+  if (!p) return;
+  const prev = lastAction?.k === k ? lastAction.prev : null;
+  const r = base(k), now = Date.now();
+  if (prev) { r.t = prev.t || 0; r.o = prev.o || 0; r.l = prev.l || []; r.v = prev.v || ''; }   // se l'incasso aveva segnato l'ingresso, lo toglie
+  (r.px ||= []).push({ ...p, vd: now, vb: operator(), subito: true });
+  r.p = null; r.pu = now;
+  if (rJobs[p.id] && !rJobs[p.id].sent) { delete rJobs[p.id]; saveJobs(); }
+  else voidOnServer(p);
+  touch(k, r); lastAction = null;
+  toast('Incasso annullato', 'warn');
+  renderCassa(); renderCounts();
 }
 
 /* ─── PAGATO: menu ─── */

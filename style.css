@@ -506,3 +506,7 @@ input,textarea,select{font-size:max(16px,1em)}
 .pk-count span{white-space:nowrap}
 .pk-actions .btn{white-space:nowrap;padding:9px 11px}
 @media (max-width:420px){.pk-count{gap:10px}.pk-count b{font-size:24px}}
+.pk-size{display:grid;grid-template-columns:auto 44px 44px auto 44px 44px;align-items:center;gap:6px;margin-bottom:10px;font-size:12px;font-weight:700;color:var(--muted)}
+.pk-size span{padding-left:2px}
+.pk-size button{height:40px;border-radius:10px;background:var(--card2);border:1px solid var(--line2);font-size:20px;font-weight:700;color:var(--text)}
+.pk-size button:active{transform:scale(.92)}

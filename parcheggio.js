@@ -80,6 +80,8 @@ async function pkToggle(s) {
   const v = { occ: !isOcc(s), u: now, by: operator() };
   pk.occ[s] = v; pkSave(); pkPaint();
   feedback('ok');
+  const p = m.posti.find(x => x.id === s);
+  if (p) toast(`${v.occ ? '🔴' : '🟢'} ${p.z && p.z.length > 2 ? p.z + ' · ' : ''}${p.n} ${v.occ ? 'occupato' : 'libero'}`);
   pkQ[s] = { ...v, mappa: m.id }; pkSaveQ();
   if (pkLive()) pkFlush(); else toast('Offline: la modifica parte appena torna la rete', 'warn');
 }
@@ -253,9 +255,13 @@ function pkRenderEditBar() {
         <button data-pk="rot" data-d="-2" aria-label="Ruota a sinistra">⟲</button>
         <button data-pk="rot" data-d="2" aria-label="Ruota a destra">⟳</button>
       </div>
+      <div class="pk-size">
+        <span>Larghezza</span><button data-pk="sz" data-d="w,-1" aria-label="Più stretti">−</button><button data-pk="sz" data-d="w,1" aria-label="Più larghi">+</button>
+        <span>Lunghezza</span><button data-pk="sz" data-d="h,-1" aria-label="Più corti">−</button><button data-pk="sz" data-d="h,1" aria-label="Più lunghi">+</button>
+      </div>
       <div class="pk-row">
+        ${pkEdit.hist?.length ? '<button class="btn btn-dark" data-pk="undo">↶ Annulla</button>' : ''}
         <button class="btn btn-dark" data-pk="dup">⧉ Duplica fila</button>
-        <button class="btn btn-dark" data-pk="size">↔ Misure</button>
         <button class="btn btn-dark" data-pk="zona">🔤 Zona</button>
         <button class="btn btn-ghost danger-txt" data-pk="delSpot">✂ Togli questo posto</button>
         <button class="btn btn-ghost danger-txt" data-pk="delFila">🗑 Elimina fila</button>
@@ -268,6 +274,7 @@ function pkRenderEditBar() {
   tools.innerHTML = `
     <div class="pk-row">
       <button class="btn btn-chrome" data-pk="fila">➕ Fila di posti</button>
+      ${pkEdit.hist?.length ? '<button class="btn btn-dark" data-pk="undo">↶ Annulla</button>' : ''}
       <button class="btn btn-dark" data-pk="sfondo">🖼️ Sfondo</button>
       <button class="btn btn-dark" data-pk="rinomina">✏️ Nome</button>
       <button class="btn btn-chrome" data-pk="salva">💾 Salva mappa</button>
@@ -275,21 +282,26 @@ function pkRenderEditBar() {
     </div>`;
 }
 
+/* nome zona libero: "A", "Prato", "VIP"... maiuscolo solo se corto */
+const zoneName = v => { const t = String(v || '').trim().slice(0, 20); return t.length <= 3 ? t.toUpperCase() : t; };
+/* sul posto: "A12" se la zona è corta, solo "12" se è un nome lungo (la zona si vede nei contatori) */
+const spotLabel = (z, num) => (z && z.length <= 2 ? z + num : String(num));
 function nextZone() {
   const used = new Set(pkEdit.draft.posti.map(p => p.z));
   return [...ZONES].find(z => !used.has(z)) || 'Z';
 }
 function relabel(g, z, from = 1) {
-  pkEdit.draft.posti.filter(p => p.g === g).forEach((p, i) => { p.z = z; p.n = z + (from + i); });
+  pkEdit.draft.posti.filter(p => p.g === g).forEach((p, i) => { p.z = z; p.n = spotLabel(z, from + i); });
 }
+/* "↶ Annulla" nell'editor: tiene le ultime 30 versioni dei posti */
+function snap() { (pkEdit.hist ||= []).push(JSON.stringify(pkEdit.draft.posti)); if (pkEdit.hist.length > 30) pkEdit.hist.shift(); }
 
 async function pkFilaDialog() {
   const [a, b] = pkEdit.pts;
   const res = await modal({
     title: '➕ Nuova fila', text: 'Quanti posti ci sono tra i due punti che hai toccato?',
     body: `<label class="field"><span>Numero di posti</span><input id="fN" type="number" inputmode="numeric" min="1" max="200" value="10"></label>
-      <label class="field"><span>Zona (lettera)</span><input id="fZ" maxlength="3" value="${nextZone()}" autocapitalize="characters"></label>
-      <label class="field"><span>Lunghezza del posto rispetto alla larghezza (auto = 2,2)</span><input id="fK" type="number" inputmode="decimal" step="0.1" min="0.5" max="6" value="2.2"></label>
+      <label class="field"><span>Nome zona</span><input id="fZ" maxlength="20" value="${nextZone()}" placeholder="Es. A, Prato, VIP" autocapitalize="sentences"></label>
       <div class="field"><span>Da che lato della linea vanno i posti?</span></div>
       <div class="pay-m"><button type="button" data-side="1" class="active">⬇ Sotto / destra</button><button type="button" data-side="-1">⬆ Sopra / sinistra</button></div>`,
     ok: 'Crea fila', focus: '#fN',
@@ -297,8 +309,8 @@ async function pkFilaDialog() {
   });
   const side = +($('#mBody [data-side].active')?.dataset.side || 1);
   const N = Math.max(1, Math.min(200, parseInt($('#fN')?.value, 10) || 0));
-  const z = ($('#fZ')?.value || nextZone()).trim().toUpperCase() || nextZone();
-  const k = Math.max(0.5, Math.min(6, parseFloat(String($('#fK')?.value).replace(',', '.')) || 2.2));
+  const z = zoneName($('#fZ')?.value) || nextZone();
+  const k = 2.2;   // posto lungo ~2,2 volte la larghezza (come un'auto): poi si regola con − / +
   pkEdit.mode = null; pkEdit.pts = [];
   if (!res.ok) { pkRender(); return; }
   const len = Math.hypot(b.x - a.x, b.y - a.y);
@@ -307,10 +319,11 @@ async function pkFilaDialog() {
   const nx = -uy * side, ny = ux * side;                     // verso dove "crescono" i posti
   const w = len / N, h = w * k, ang = Math.atan2(uy, ux) * 180 / Math.PI;
   const g = 'g' + rid();
+  snap();
   const start = pkEdit.draft.posti.filter(p => p.z === z).length + 1;
   for (let i = 0; i < N; i++) {
     const along = w * (i + 0.5);
-    pkEdit.draft.posti.push({ id: g + '-' + i, g, z, n: z + (start + i), w, h, r: ang,
+    pkEdit.draft.posti.push({ id: g + '-' + i, g, z, n: spotLabel(z, start + i), w, h, r: ang,
       x: a.x + ux * along + nx * h / 2, y: a.y + uy * along + ny * h / 2 });
   }
   pkEdit.sel = g;
@@ -330,12 +343,14 @@ const PK_EDIT = {
   mv(d) {
     const [dx, dy] = d.split(',').map(Number);
     const { ps } = groupCenter(pkEdit.sel);
+    snap();
     const step = Math.max(1, (ps[0]?.w || 10) / 4);
     ps.forEach(p => { p.x += dx * step; p.y += dy * step; });
     pkPaint();
   },
   rot(d) {
     const { ps, cx, cy } = groupCenter(pkEdit.sel);
+    snap();
     const a = +d * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
     ps.forEach(p => { const x = p.x - cx, y = p.y - cy; p.x = cx + x * c - y * s; p.y = cy + x * s + y * c; p.r = (p.r || 0) + +d; });
     pkPaint();
@@ -345,7 +360,7 @@ const PK_EDIT = {
     if (!ps.length) return;
     const res = await modal({
       title: '⧉ Duplica fila', text: 'Crea una fila uguale parallela, dall\'altra parte della corsia.',
-      body: `<label class="field"><span>Zona della nuova fila</span><input id="dZ" maxlength="3" value="${nextZone()}" autocapitalize="characters"></label>
+      body: `<label class="field"><span>Nome zona della nuova fila</span><input id="dZ" maxlength="20" value="${nextZone()}" placeholder="Es. B, Prato, VIP" autocapitalize="sentences"></label>
         <label class="field"><span>Larghezza corsia (rispetto alla lunghezza del posto, auto = 1,2)</span><input id="dA" type="number" inputmode="decimal" step="0.1" min="0" max="5" value="1.2"></label>
         <div class="pay-m"><button type="button" data-dir="1" class="active">Da un lato</button><button type="button" data-dir="-1">Dall'altro lato</button></div>`,
       ok: 'Duplica',
@@ -353,7 +368,8 @@ const PK_EDIT = {
     });
     if (!res.ok) return;
     const dir = +($('#mBody [data-dir].active')?.dataset.dir || 1);
-    const z = ($('#dZ').value || nextZone()).trim().toUpperCase();
+    const z = zoneName($('#dZ').value) || nextZone();
+    snap();
     const aisle = Math.max(0, parseFloat(String($('#dA').value).replace(',', '.')) || 0);
     const p0 = ps[0], rad = (p0.r || 0) * Math.PI / 180;
     const nx = -Math.sin(rad) * dir, ny = Math.cos(rad) * dir;   // perpendicolare alla fila
@@ -363,33 +379,39 @@ const PK_EDIT = {
     relabel(g, z, pkEdit.draft.posti.filter(p => p.z === z && p.g !== g).length + 1);
     pkEdit.sel = g; pkRender();
   },
-  async size() {
+  sz(d) {   // "w,1" = più largo, "h,-1" = più corto… a passi del 5%
+    const [dim, sign] = d.split(','); const f = 1 + 0.05 * +sign;
     const { ps, cx, cy } = groupCenter(pkEdit.sel);
-    const res = await modal({
-      title: '↔ Misure dei posti', text: 'Allarga o stringi i posti della fila (100 = come adesso).',
-      body: `<label class="field"><span>Larghezza %</span><input id="sW" type="number" inputmode="numeric" value="100"></label>
-        <label class="field"><span>Lunghezza %</span><input id="sH" type="number" inputmode="numeric" value="100"></label>`, ok: 'Applica'
-    });
-    if (!res.ok) return;
-    const fw = Math.max(10, +$('#sW').value || 100) / 100, fh = Math.max(10, +$('#sH').value || 100) / 100;
+    if (!ps.length) return;
+    snap();
     const rad = (ps[0].r || 0) * Math.PI / 180, ux = Math.cos(rad), uy = Math.sin(rad);
-    ps.forEach(p => {   // si allarga lungo la fila mantenendo il centro
-      const along = (p.x - cx) * ux + (p.y - cy) * uy, across = -(p.x - cx) * uy + (p.y - cy) * ux;
-      const a2 = along * fw, c2 = across;
-      p.x = cx + a2 * ux - c2 * uy; p.y = cy + a2 * uy + c2 * ux; p.w *= fw; p.h *= fh;
+    ps.forEach(p => {
+      if (dim === 'w') {   // più larghi: si allargano anche le distanze lungo la fila, il centro resta fermo
+        const along = (p.x - cx) * ux + (p.y - cy) * uy, across = -(p.x - cx) * uy + (p.y - cy) * ux;
+        const a2 = along * f;
+        p.x = cx + a2 * ux - across * uy; p.y = cy + a2 * uy + across * ux; p.w *= f;
+      } else p.h *= f;
     });
     pkPaint();
   },
+  undo() {
+    const h = pkEdit.hist?.pop(); if (!h) return;
+    pkEdit.draft.posti = JSON.parse(h);
+    if (pkEdit.sel && !pkEdit.draft.posti.some(p => p.g === pkEdit.sel)) pkEdit.sel = null;
+    pkRender();
+  },
   async zona() {
     const { ps } = groupCenter(pkEdit.sel);
-    const res = await modal({ title: '🔤 Zona della fila', body: `<label class="field"><span>Lettera / nome zona</span><input id="zZ" maxlength="3" value="${esc(ps[0]?.z || '')}" autocapitalize="characters"></label>
+    const res = await modal({ title: '🔤 Zona della fila', body: `<label class="field"><span>Nome zona</span><input id="zZ" maxlength="20" value="${esc(ps[0]?.z || '')}" placeholder="Es. A, Prato, VIP" autocapitalize="sentences"></label>
       <label class="field"><span>Primo numero</span><input id="zF" type="number" inputmode="numeric" min="1" value="1"></label>`, ok: 'Salva', focus: '#zZ' });
     if (!res.ok) return;
-    relabel(pkEdit.sel, ($('#zZ').value || ps[0].z).trim().toUpperCase(), Math.max(1, parseInt($('#zF').value, 10) || 1));
+    snap();
+    relabel(pkEdit.sel, zoneName($('#zZ').value) || ps[0].z, Math.max(1, parseInt($('#zF').value, 10) || 1));
     pkPaint(); pkRenderEditBar();
   },
   delSpot() {
     if (!pkEdit.selSpot) return;
+    snap();
     pkEdit.draft.posti = pkEdit.draft.posti.filter(p => p.id !== pkEdit.selSpot);
     if (!pkEdit.draft.posti.some(p => p.g === pkEdit.sel)) pkEdit.sel = null;
     pkEdit.selSpot = null; pkRender();
@@ -398,6 +420,7 @@ const PK_EDIT = {
     const n = pkEdit.draft.posti.filter(p => p.g === pkEdit.sel).length;
     const r = await modal({ title: 'Eliminare la fila?', text: `Vengono tolti ${n} posti.`, ok: 'Elimina', danger: true });
     if (!r.ok) return;
+    snap();
     pkEdit.draft.posti = pkEdit.draft.posti.filter(p => p.g !== pkEdit.sel);
     pkEdit.sel = null; pkRender();
   },
@@ -429,9 +452,11 @@ const PK_EDIT = {
   }
 };
 
-$('#pkEditBar').addEventListener('click', e => {
+$('#pkEditBar').addEventListener('click', async e => {
   const b = e.target.closest('[data-pk]'); if (!b || !pkEdit) return;
-  PK_EDIT[b.dataset.pk]?.(b.dataset.d);
+  const hadHist = !!pkEdit.hist?.length;
+  await PK_EDIT[b.dataset.pk]?.(b.dataset.d);
+  if (pkEdit && !hadHist && pkEdit.hist?.length) pkRenderEditBar();   // fa comparire "↶ Annulla"
 });
 $('#pkEditBtn').addEventListener('click', () => {
   if (pkEdit) return PK_EDIT.salva();
