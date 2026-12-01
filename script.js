@@ -23,7 +23,7 @@ const DEFAULT_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbweHwQuH_P4c
 const K_LIST = 'pt4_list', K_RECS = 'pt4_recs', K_QUEUE = 'pt4_queue', K_SET = 'pt4_settings', K_KEY = 'pt4_key';
 /* Versione dell'app: AUMENTALA a ogni modifica, così i telefoni si accorgono dell'aggiornamento
    (e cambia anche i ?v=… in index.html: obbliga i telefoni a riscaricare i file) */
-const APP_VERSION = '6.0';
+const APP_VERSION = '6.1';
 const PAGE = 60;
 const SYNC_EVERY = 2500;          // ogni 2,5 s chiede "è cambiato qualcosa?" (risposta leggerissima)
 
@@ -174,14 +174,31 @@ function compagni(r) {
   return list.rows.filter(x => x.k !== r.k && gruppoDi(x) === g);
 }
 function stessoGruppo(rows) { const g = gruppoDi(rows[0]); return !!g && rows.every(r => gruppoDi(r) === g); }
-/* fa entrare r e, se è chi si è iscritto, anche le persone che porta. "Annulla" li annulla tutti. */
-function entraConGruppo(r, via) {
-  const comp = compagni(r).filter(x => !isInside(x.k));
-  const prima = [r, ...comp].map(x => ({ k: x.k, prev: recs[x.k] ? JSON.parse(JSON.stringify(recs[x.k])) : null }));
+const copiaRec = k => ({ k, prev: recs[k] ? JSON.parse(JSON.stringify(recs[k])) : null });
+const valoreCol = (r, nome) => { const c = colNome(nome); return c >= 0 ? String(r.c[c] || '') : ''; };
+/* fa entrare r; se è chi si è iscritto chiede, persona per persona, se c'è anche chi porta con sé.
+   Entra solo chi riceve "Sì". "Annulla" annulla tutti quelli entrati insieme. */
+async function entraConGruppo(r, via) {
+  const prima = [copiaRec(r.k)];
   doIn(r.k, via);
-  comp.forEach(x => doIn(x.k, 'insieme a ' + r._name));
-  if (comp.length) lastAction = { multi: prima };
-  return comp;
+  const entrati = [];
+  const daChiedere = compagni(r).filter(x => !isInside(x.k));
+  for (const x of daChiedere) {
+    const auto = [valoreCol(x, 'veicolo'), valoreCol(x, 'targa')].filter(Boolean).join(' · ');
+    const res = await modal({
+      title: `C'è anche ${x._name}?`,
+      text: `È iscritto insieme a ${r._name}.`,
+      body: `<div class="grp-ask"><div class="avatar">${esc(initials(x._name))}</div><div><b>${esc(x._name)}</b>${auto ? `<span>${esc(auto)}</span>` : ''}</div></div>`,
+      ok: 'Sì, entra', cancel: 'No, non c\'è'
+    });
+    if (!res.ok) continue;
+    prima.push(copiaRec(x.k));
+    doIn(x.k, 'insieme a ' + r._name);
+    entrati.push(x);
+  }
+  if (entrati.length) lastAction = { multi: prima };
+  else lastAction = { k: prima[0].k, prev: prima[0].prev };
+  return entrati;
 }
 const nomiGruppo = comp => comp.map(x => x._name).join(', ');
 
@@ -841,8 +858,8 @@ async function quickAction(k) {
     const wasOut = isOut(k);
     if (!(await confirmCap())) return;
     if (!wasOut && !(await confirmCat(r))) return;
-    const comp = entraConGruppo(r);
     feedback('ok');
+    const comp = await entraConGruppo(r);
     toast(`${wasOut ? '↩ Rientrato' : '✓ Entrato'}: ${r._name}${comp.length ? ' + ' + nomiGruppo(comp) : ''}`, '', 'Annulla', undo);
     comp.forEach(x => refreshItem(x.k, true));
   }
@@ -904,7 +921,7 @@ async function openDetail(k) {
   const v = res.value;
   if (v === 'in') {
     if (!(await confirmCap())) return; if (!out && !(await confirmCat(r))) return;
-    const comp = entraConGruppo(r); feedback('ok');
+    feedback('ok'); const comp = await entraConGruppo(r);
     toast(`${out ? '↩ Rientrato' : '✓ Entrato'}: ${r._name}${comp.length ? ' + ' + nomiGruppo(comp) : ''}`, '', 'Annulla', undo);
     comp.forEach(x => refreshItem(x.k, true)); afterChange(k);
   }
@@ -1097,6 +1114,7 @@ function vehicleFor(r, i) {
 
 function onScan(text) {
   const now = Date.now();
+  if (!$('#modal').hidden) return;          // c'è una domanda aperta (es. "C'è anche…?"): prima si risponde
   if (now < busyUntil) return;
   if (text === lastCode && now - lastCodeAt < 4000) return;
   lastCode = text; lastCodeAt = now; busyUntil = now + 1500;
@@ -1116,7 +1134,7 @@ function onScan(text) {
   admitScan(r, via, sub, false, false);
 }
 /* fa entrare dallo scanner, controllando capienza e Stato */
-function admitScan(r, via, sub, skipCap, skipCat) {
+async function admitScan(r, via, sub, skipCap, skipCat) {
   const wasOut = isOut(r.k);
   const ci = capInfo();
   if (!skipCap && ci && ci.inside >= ci.cap) {
@@ -1132,7 +1150,11 @@ function admitScan(r, via, sub, skipCap, skipCat) {
     scanActions([{ label: 'Fai entrare comunque', fn: () => admitScan(r, via, sub, true, true) }]);
     return;
   }
-  const comp = entraConGruppo(r, via); feedback('ok');
+  feedback('ok');
+  setScanResult('ok', `<b>${esc(r._name)}</b>${wasOut ? 'Rientrato · ' : ''}${esc(sub || 'Ingresso registrato')}`, wasOut ? '↩' : '✓');
+  renderCounts();
+  const comp = await entraConGruppo(r, via);
+  if (!comp.length) return;
   setScanResult('ok', `<b>${esc(r._name)}${comp.length ? ' + ' + esc(nomiGruppo(comp)) : ''}</b>${wasOut ? 'Rientrato · ' : ''}${esc(sub || 'Ingresso registrato')}${comp.length ? ' · entrati insieme' : ''}`, wasOut ? '↩' : '✓');
   renderCounts();
 }
