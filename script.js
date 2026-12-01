@@ -23,7 +23,7 @@ const DEFAULT_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbweHwQuH_P4c
 const K_LIST = 'pt4_list', K_RECS = 'pt4_recs', K_QUEUE = 'pt4_queue', K_SET = 'pt4_settings', K_KEY = 'pt4_key';
 /* Versione dell'app: AUMENTALA a ogni modifica, così i telefoni si accorgono dell'aggiornamento
    (e cambia anche i ?v=… in index.html: obbliga i telefoni a riscaricare i file) */
-const APP_VERSION = '6.1';
+const APP_VERSION = '6.2';
 const PAGE = 60;
 const SYNC_EVERY = 2500;          // ogni 2,5 s chiede "è cambiato qualcosa?" (risposta leggerissima)
 
@@ -470,8 +470,9 @@ async function loadOnline(silent) {
   try {
     const res = await window.sbListaSelezionati();
     const before = list?.source === 'online' ? list.rows.length : 0;
-    if (!res.rows.length && !silent) {
-      toast('Nessun selezionato nell\'admin per ora', 'warn');
+    if (!res.rows.length) {
+      // non svuota mai la lista per un aggiornamento automatico: meglio tenere quella che c'è
+      if (!silent) toast('Nessun selezionato nell\'admin per ora', 'warn');
       return;
     }
     const n = setList(res.name, 'online', res.headers, res.rows, silent);

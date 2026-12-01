@@ -1,7 +1,10 @@
-/* Service worker PadaniaTuning Check-in · v3
+/* Service worker PadaniaTuning Check-in · v4
    - File dell'app: prima la rete, saltando la cache di GitHub Pages (così vedi subito l'ultima versione), cache se offline
-   - Librerie e font: prima la cache (non cambiano), così funziona anche senza campo */
-const CACHE = 'pt-checkin-v6-1';
+   - Librerie e font (SOLO questi siti): prima la cache (non cambiano), così funziona anche senza campo
+   - Tutto il resto (Supabase, script Google, API…) NON passa mai dalla cache: dati sempre freschi */
+const CACHE = 'pt-checkin-v6-2';
+// siti di librerie/font che si possono tenere in cache (i dati di Supabase MAI)
+const CDN = ['cdnjs.cloudflare.com', 'unpkg.com', 'cdn.jsdelivr.net', 'fonts.googleapis.com', 'fonts.gstatic.com'];
 
 const CORE = [
   './', './index.html', './schermo.html', './style.css', './script.js', './sb.js', './cassa.js', './parcheggio.js', './natale.css', './natale.js', './manifest.webmanifest',
@@ -25,7 +28,9 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
-  const sameOrigin = new URL(req.url).origin === self.location.origin;
+  const url = new URL(req.url);
+  const sameOrigin = url.origin === self.location.origin;
+  if (!sameOrigin && !CDN.includes(url.hostname)) return;   // Supabase & co.: sempre dalla rete, niente cache
 
   const put = resp => {
     if (resp && (resp.ok || resp.type === 'opaque')) {
@@ -39,7 +44,7 @@ self.addEventListener('fetch', e => {
     // network-first
     e.respondWith(fetch(req, { cache: 'no-cache' }).then(put).catch(() => caches.match(req, { ignoreSearch: true }).then(r => r || caches.match('./index.html'))));
   } else {
-    // cache-first (CDN, Google Fonts)
+    // cache-first (solo librerie e font)
     e.respondWith(caches.match(req).then(r => r || fetch(req).then(put)));
   }
 });

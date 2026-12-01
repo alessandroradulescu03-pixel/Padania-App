@@ -152,21 +152,32 @@ window.sbStop = sbStop;
    Stesse colonne dell'Excel dell'admin ("Per l'app check-in"):
    Codice = chiave fissa della persona, QR N = codice di ogni auto
    ===================================================== */
-async function sbPronto() {
+async function sbPronto(rifaiLogin) {
   if (!window.supabase) throw new Error('Supabase non caricato: serve connessione');
+  if (!navigator.onLine) throw new Error('Nessuna connessione internet');
   sb ||= window.supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, storageKey: 'pt4_sb_auth', autoRefreshToken: true } });
-  const { data: { session } } = await sb.auth.getSession();
-  if (session) return;
+  if (!rifaiLogin) {
+    // controlla col server che il login sia ancora valido (non basta quello salvato sul telefono)
+    const { data } = await sb.auth.getUser();
+    if (data?.user) return;
+  }
+  try { await sb.auth.signOut({ scope: 'local' }); } catch {}
   const p = staffKey();
   if (!p) throw new Error('Rifai il login nell\'app');
   const { error } = await sb.auth.signInWithPassword({ email: SB_STAFF, password: p });
   if (error) throw new Error('Password staff non accettata da Supabase');
 }
 window.sbListaSelezionati = async () => {
-  await sbPronto();
-  const { data, error } = await sb.from('iscrizioni')
+  const leggi = () => sb.from('iscrizioni')
     .select('codice,nome,cognome,telefono,stato,veicoli,club,note_admin,evento,created_at')
     .eq('stato', 'Selezionato').order('created_at', { ascending: false });
+  await sbPronto();
+  let { data, error } = await leggi();
+  // lista vuota o errore di login: rifà l'accesso e riprova una volta (senza login il database risponde "vuoto")
+  if (error || !data?.length) {
+    await sbPronto(true);
+    ({ data, error } = await leggi());
+  }
   if (error) throw new Error(error.message);
   // solo l'evento più recente (quello in corso)
   const evento = data[0]?.evento || '';
