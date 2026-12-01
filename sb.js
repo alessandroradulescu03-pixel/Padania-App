@@ -172,24 +172,29 @@ window.sbListaSelezionati = async () => {
   const evento = data[0]?.evento || '';
   const rows = data.filter(r => r.evento === evento)
     .sort((a, b) => (a.cognome || '').localeCompare(b.cognome || '', 'it') || (a.nome || '').localeCompare(b.nome || '', 'it'));
-  const auto = r => Array.isArray(r.veicoli) ? r.veicoli : [];
-  const pilota = (v, r) => v?.pilota && (v.pilota.nome || v.pilota.cognome) ? v.pilota : r;
-  const maxAuto = Math.max(1, ...rows.map(r => auto(r).length));
-  const headers = ['Codice', 'Nome', 'Cognome', 'Telefono', 'Stato'];
-  for (let i = 1; i <= maxAuto; i++) headers.push('Veicolo ' + i, 'Targa ' + i, 'QR ' + i, 'Pilota ' + i, 'Tel. pilota ' + i);
-  headers.push('Club', 'Note');
-  const out = rows.map(r => {
-    const x = [r.codice || '', r.nome || '', r.cognome || '', r.telefono || '', r.stato || ''];
-    for (let i = 0; i < maxAuto; i++) {
-      const v = auto(r)[i], p = v ? pilota(v, r) : null;
-      x.push(v ? [v.marca, v.modello].filter(Boolean).join(' ') : '', v ? String(v.targa || '').toUpperCase() : '',
-             v && r.codice ? r.codice + '-' + (i + 1) : '',
-             p ? `${p.nome || ''} ${p.cognome || ''}`.trim() : '', p ? p.telefono || '' : '');
-    }
-    x.push(r.club || '', r.note_admin || '');
-    return x;
+  // UNA RIGA PER OGNI PILOTA (= un'auto): ognuno ha il suo QR (Codice) e lo stesso Gruppo.
+  // "Con" è vuoto per chi si è iscritto e contiene il suo nome per le persone che porta.
+  const auto = r => Array.isArray(r.veicoli) && r.veicoli.length ? r.veicoli : [{}];
+  const headers = ['Codice', 'Gruppo', 'Nome', 'Cognome', 'Telefono', 'Stato', 'Veicolo', 'Targa', 'Con', 'Club', 'Note'];
+  const out = [];
+  rows.forEach(r => {
+    const v = auto(r);
+    const nomeIscritto = `${r.nome || ''} ${r.cognome || ''}`.trim();
+    // chi si è iscritto guida l'auto con pilota.iscritto (o la prima, per le iscrizioni vecchie)
+    let mio = v.findIndex(x => x.pilota && x.pilota.iscritto !== false);
+    if (mio < 0) mio = 0;
+    v.forEach((x, i) => {
+      const altro = i !== mio && x.pilota && (x.pilota.nome || x.pilota.cognome) && x.pilota.iscritto === false;
+      const p = altro ? x.pilota : r;
+      out.push([
+        r.codice ? r.codice + '-' + (i + 1) : '', r.codice || '',
+        p.nome || '', p.cognome || '', p.telefono || '', r.stato || '',
+        [x.marca, x.modello].filter(Boolean).join(' '), String(x.targa || '').toUpperCase(),
+        altro ? nomeIscritto : '', r.club || '', i === mio ? r.note_admin || '' : ''
+      ]);
+    });
   });
-  return { name: 'Selezionati · ' + (evento.split(' — ')[0] || 'sito'), headers, rows: out };
+  return { name: 'Selezionati · ' + (evento.split(' — ')[0] || 'sito'), headers, rows: out, persone: rows.length };
 };
 
 window.addEventListener('online', () => setTimeout(() => sbOn ? sbFlush() : sbStart(), 800));

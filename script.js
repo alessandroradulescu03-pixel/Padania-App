@@ -23,7 +23,7 @@ const DEFAULT_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbweHwQuH_P4c
 const K_LIST = 'pt4_list', K_RECS = 'pt4_recs', K_QUEUE = 'pt4_queue', K_SET = 'pt4_settings', K_KEY = 'pt4_key';
 /* Versione dell'app: AUMENTALA a ogni modifica, così i telefoni si accorgono dell'aggiornamento
    (e cambia anche i ?v=… in index.html: obbliga i telefoni a riscaricare i file) */
-const APP_VERSION = '5.9';
+const APP_VERSION = '6.0';
 const PAGE = 60;
 const SYNC_EVERY = 2500;          // ogni 2,5 s chiede "è cambiato qualcosa?" (risposta leggerissima)
 
@@ -90,7 +90,7 @@ function detectColumns(headers) {
 
   const cat = find(/^(stato|status|categoria|tipo|pass|ticket|biglietto)$/);
   const skip = new Set([nome, cognome, cat]);
-  const boring = /(timestamp|data invio|^data$|privacy|consenso|accetto|^evento$|^foto|modifiche|come ci conosce|n\.? ?veicoli|^codice$|^qr ?\d*$|^tel\.? pilota)/;
+  const boring = /(timestamp|data invio|^data$|privacy|consenso|accetto|^evento$|^foto|modifiche|come ci conosce|n\.? ?veicoli|^codice$|^qr ?\d*$|^tel\.? pilota|^gruppo$|^con$)/;
   const priority = /(veicolo|targa|auto|modello|macchina|marca|club|team)/;
   const rest = h.map((x, i) => i).filter(i => !skip.has(i) && !boring.test(h[i]));
   const info = [...rest.filter(i => priority.test(h[i])), ...rest.filter(i => !priority.test(h[i]))];
@@ -163,6 +163,28 @@ function catClass(v) {
   return '';
 }
 
+/* ─── GRUPPI: chi si è iscritto + le persone che porta (stessa iscrizione del sito) ─── */
+const colNome = nome => list ? list.headers.findIndex(h => norm(h) === nome) : -1;
+const gruppoDi = r => { const g = colNome('gruppo'); return g >= 0 ? String(r.c[g] || '') : ''; };
+const conChi = r => { const c = colNome('con'); return c >= 0 ? String(r.c[c] || '') : ''; };
+/* le persone che entrano insieme a r (solo se r è chi si è iscritto) */
+function compagni(r) {
+  const g = gruppoDi(r);
+  if (!g || conChi(r) || !list) return [];
+  return list.rows.filter(x => x.k !== r.k && gruppoDi(x) === g);
+}
+function stessoGruppo(rows) { const g = gruppoDi(rows[0]); return !!g && rows.every(r => gruppoDi(r) === g); }
+/* fa entrare r e, se è chi si è iscritto, anche le persone che porta. "Annulla" li annulla tutti. */
+function entraConGruppo(r, via) {
+  const comp = compagni(r).filter(x => !isInside(x.k));
+  const prima = [r, ...comp].map(x => ({ k: x.k, prev: recs[x.k] ? JSON.parse(JSON.stringify(recs[x.k])) : null }));
+  doIn(r.k, via);
+  comp.forEach(x => doIn(x.k, 'insieme a ' + r._name));
+  if (comp.length) lastAction = { multi: prima };
+  return comp;
+}
+const nomiGruppo = comp => comp.map(x => x._name).join(', ');
+
 /* ─── DOPPIONI ─── */
 function findDups() {
   dups = {}; dupGroups = [];
@@ -181,6 +203,7 @@ function findDups() {
   Object.entries(maps).forEach(([type, m]) => Object.entries(m).forEach(([val, rows]) => {
     const uniq = [...new Map(rows.map(r => [r.k, r])).values()];
     if (uniq.length < 2) return;
+    if (stessoGruppo(uniq)) return;                    // stessa iscrizione (iscritto + i suoi piloti): non è un doppione
     const sig = uniq.map(r => r.k).sort().join('|');
     if (seenGroup.has(sig)) return;
     seenGroup.add(sig);
@@ -715,8 +738,10 @@ function personHTML(r, tokens = []) {
   const tags = [
     inside ? `<span class="tag ok">✓ Dentro dalle ${fmtTime(lastIn(x))}${byTxt(lastEntry(x, 'i'), x)}</span>` : '',
     out ? `<span class="tag out">↗ Uscito ${fmtTime(x.o)}${byTxt(lastEntry(x, 'o'), x)}</span>` : '',
-    r._cat ? `<span class="tag cat ${cc}">${esc(r._cat)}</span>` : '',
-    r.added ? `<span class="tag new">In loco</span>` : '',
+    r._cat && !r.added ? `<span class="tag cat ${cc}">${esc(r._cat)}</span>` : '',
+    r.added ? `<span class="tag new">Aggiunto all'ingresso</span>` : '',
+    conChi(r) ? `<span class="tag grp">con ${esc(conChi(r))}</span>` : '',
+    compagni(r).length ? `<span class="tag grp">+ ${esc(nomiGruppo(compagni(r)))}</span>` : '',
     dups[r.k] ? `<span class="tag dup">👯 Doppione?</span>` : '',
     x.n ? `<span class="tag note">📝 ${esc(x.n)}</span>` : ''
   ].join('');
@@ -781,10 +806,12 @@ function doNote(k, text) { const r = base(k); r.n = text; touch(k, r); }
 
 function undo() {
   if (!lastAction) return;
-  const { k, prev } = lastAction;
-  const r = prev || { t: 0, o: 0, n: '', v: '', l: [] };
-  r.u = Date.now(); r.d = settings.device;
-  recs[k] = r; queue[k] = 1; saveRecs(); window.sbQueueAdd?.(k); scheduleSync();
+  (lastAction.multi || [lastAction]).forEach(({ k, prev }) => {
+    const r = prev || { t: 0, o: 0, n: '', v: '', l: [] };
+    r.u = Date.now(); r.d = settings.device;
+    recs[k] = r; queue[k] = 1; window.sbQueueAdd?.(k);
+  });
+  saveRecs(); scheduleSync();
   lastAction = null;
   renderCounts(); renderList();
   toast('Operazione annullata', 'warn');
@@ -814,9 +841,10 @@ async function quickAction(k) {
     const wasOut = isOut(k);
     if (!(await confirmCap())) return;
     if (!wasOut && !(await confirmCat(r))) return;
-    doIn(k);
+    const comp = entraConGruppo(r);
     feedback('ok');
-    toast(`${wasOut ? '↩ Rientrato' : '✓ Entrato'}: ${r._name}`, '', 'Annulla', undo);
+    toast(`${wasOut ? '↩ Rientrato' : '✓ Entrato'}: ${r._name}${comp.length ? ' + ' + nomiGruppo(comp) : ''}`, '', 'Annulla', undo);
+    comp.forEach(x => refreshItem(x.k, true));
   }
   afterChange(k);
 }
@@ -863,7 +891,7 @@ async function openDetail(k) {
   const res = await modal({
     title: r._name, text: '',
     body: `<div class="detail">
-      <div class="p-tags">${status}${r._cat ? `<span class="tag cat ${catClass(r._cat)}">${esc(r._cat)}</span>` : ''}${r.added ? '<span class="tag new">In loco</span>' : ''}${dups[k] ? `<span class="tag dup">👯 ${esc(dups[k])}</span>` : ''}</div>
+      <div class="p-tags">${status}${r._cat && !r.added ? `<span class="tag cat ${catClass(r._cat)}">${esc(r._cat)}</span>` : ''}${r.added ? '<span class="tag new">Aggiunto all\'ingresso</span>' : ''}${conChi(r) ? `<span class="tag grp">con ${esc(conChi(r))}</span>` : ''}${compagni(r).length ? `<span class="tag grp">+ ${esc(nomiGruppo(compagni(r)))}</span>` : ''}${dups[k] ? `<span class="tag dup">👯 ${esc(dups[k])}</span>` : ''}</div>
       ${x.v ? `<div class="d-via">Entrato con: <b>${esc(x.v)}</b></div>` : ''}
       <dl>${fields.map(([h, v]) => `<dt>${esc(h)}</dt><dd>${fieldValue(h, v)}</dd>`).join('')}</dl>
       <div class="d-note"><span>Nota</span><p>${x.n ? esc(x.n) : '<i>Nessuna nota</i>'}</p><button class="link-btn" data-d="note">✏️ ${x.n ? 'Modifica' : 'Aggiungi'} nota</button></div>
@@ -874,7 +902,12 @@ async function openDetail(k) {
     onBody: b => b.addEventListener('click', e => { const d = e.target.closest('[data-d]'); if (d) closeModal(d.dataset.d); })
   });
   const v = res.value;
-  if (v === 'in') { if (!(await confirmCap())) return; if (!out && !(await confirmCat(r))) return; doIn(k); feedback('ok'); toast(`${out ? '↩ Rientrato' : '✓ Entrato'}: ${r._name}`, '', 'Annulla', undo); afterChange(k); }
+  if (v === 'in') {
+    if (!(await confirmCap())) return; if (!out && !(await confirmCat(r))) return;
+    const comp = entraConGruppo(r); feedback('ok');
+    toast(`${out ? '↩ Rientrato' : '✓ Entrato'}: ${r._name}${comp.length ? ' + ' + nomiGruppo(comp) : ''}`, '', 'Annulla', undo);
+    comp.forEach(x => refreshItem(x.k, true)); afterChange(k);
+  }
   if (v === 'out') { doOut(k); toast(`↗ Uscito: ${r._name}`, '', 'Annulla', undo); afterChange(k); }
   if (v === 'cancel') { doCancel(k); toast(`Ingresso annullato: ${r._name}`, 'warn', 'Annulla', undo); afterChange(k); }
   if (v === 'note') editNote(k);
@@ -913,7 +946,7 @@ $('#addBtn').addEventListener('click', async () => {
   const c = list.headers.map(() => '');
   c[cols.nome] = nome; if (two) c[cols.cognome] = cognome;
   const info = $('#addInfo')?.value.trim(); if (info) c[infoCol] = info;
-  if (cols.cat >= 0) c[cols.cat] = 'In loco';
+  if (cols.cat >= 0) c[cols.cat] = 'Aggiunto all\'ingresso';
   const k = 'add-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
   const now = Date.now();
   recs[k] = { t: 0, o: 0, n: '', v: '', l: [], a: { c, name: (nome + ' ' + cognome).trim() } };
@@ -1099,8 +1132,8 @@ function admitScan(r, via, sub, skipCap, skipCat) {
     scanActions([{ label: 'Fai entrare comunque', fn: () => admitScan(r, via, sub, true, true) }]);
     return;
   }
-  doIn(r.k, via); feedback('ok');
-  setScanResult('ok', `<b>${esc(r._name)}</b>${wasOut ? 'Rientrato · ' : ''}${esc(sub || 'Ingresso registrato')}`, wasOut ? '↩' : '✓');
+  const comp = entraConGruppo(r, via); feedback('ok');
+  setScanResult('ok', `<b>${esc(r._name)}${comp.length ? ' + ' + esc(nomiGruppo(comp)) : ''}</b>${wasOut ? 'Rientrato · ' : ''}${esc(sub || 'Ingresso registrato')}${comp.length ? ' · entrati insieme' : ''}`, wasOut ? '↩' : '✓');
   renderCounts();
 }
 function setScanResult(cls, html, ico = '') {
