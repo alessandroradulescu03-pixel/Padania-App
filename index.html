@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=5.8">
 <link rel="stylesheet" href="natale.css">
 <script src="natale.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
@@ -204,7 +204,7 @@
   <main id="page-parking" class="page" hidden>
     <div class="pk-head">
       <div>
-        <div class="eyebrow" id="pkName">PARCHEGGIO</div>
+        <div class="eyebrow"><span id="pkName">PARCHEGGIO</span> <span class="pk-off" id="pkOff" hidden>⚠️ non collegato: mappa salvata sul telefono</span></div>
         <div class="pk-count"><span class="pk-free"><i></i><b id="pkFree">0</b> liberi</span><span class="pk-occ"><i></i><b id="pkOcc">0</b> occupati</span></div>
       </div>
       <div class="pk-actions">
@@ -456,9 +456,9 @@
 <div id="toast" role="status"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js" defer></script>
-<script src="script.js" defer></script>
-<script src="sb.js" defer></script>
-<script src="cassa.js" defer></script>
-<script src="parcheggio.js" defer></script>
+<script src="script.js?v=5.8" defer></script>
+<script src="sb.js?v=5.8" defer></script>
+<script src="cassa.js?v=5.8" defer></script>
+<script src="parcheggio.js?v=5.8" defer></script>
 </body>
 </html>

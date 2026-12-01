@@ -510,3 +510,4 @@ input,textarea,select{font-size:max(16px,1em)}
 .pk-size span{padding-left:2px}
 .pk-size button{height:40px;border-radius:10px;background:var(--card2);border:1px solid var(--line2);font-size:20px;font-weight:700;color:var(--text)}
 .pk-size button:active{transform:scale(.92)}
+.pk-off{color:var(--wait);letter-spacing:.3px;text-transform:none;font-weight:600}

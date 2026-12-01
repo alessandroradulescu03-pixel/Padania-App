@@ -21,8 +21,9 @@ const ADMIN_HASH = 'c906338955e9bd5977af6f0888dc965dd856300b59ac77883ec6fe0d2560
 const DEFAULT_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbweHwQuH_P4cblhQDbDnI6Ri86qSEqwWyMSCgTRZJ3yFjr5KV_0Q8NpHRUUOVoqZTrjug/exec';
 
 const K_LIST = 'pt4_list', K_RECS = 'pt4_recs', K_QUEUE = 'pt4_queue', K_SET = 'pt4_settings', K_KEY = 'pt4_key';
-/* Versione dell'app: AUMENTALA a ogni modifica, così i telefoni si accorgono dell'aggiornamento */
-const APP_VERSION = '5.6';
+/* Versione dell'app: AUMENTALA a ogni modifica, così i telefoni si accorgono dell'aggiornamento
+   (e cambia anche i ?v=… in index.html: obbliga i telefoni a riscaricare i file) */
+const APP_VERSION = '5.8';
 const PAGE = 60;
 const SYNC_EVERY = 2500;          // ogni 2,5 s chiede "è cambiato qualcosa?" (risposta leggerissima)
 

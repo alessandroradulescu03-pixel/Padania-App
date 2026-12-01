@@ -15,7 +15,7 @@ let pk = load(K_PK, null) || { map: null, occ: {} };   // map = { id, nome, img,
 let pkQ = load(K_PKQ, {});                               // posti cambiati offline
 let pkEdit = null;      // in modifica: { draft, mode: null|'fila', pts: [], sel: g }
 let pkView = { s: 1, tx: 0, ty: 0 };
-let pkChan = null;
+let pkChan = null, pkLastLoad = 0;
 const pkSave = () => save(K_PK, pk);
 const pkSaveQ = () => save(K_PKQ, pkQ);
 const pkLive = () => !!window.sbLive?.() && typeof sb !== 'undefined' && !!sb;
@@ -27,20 +27,29 @@ const ZONES = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 /* ─── DATI ─── */
 async function pkLoad() {
   if (!pkLive()) { pkRender(); return; }
+  if (pkEdit) return;              // mentre modifichi non ti cambio la mappa sotto le mani
+  pkLastLoad = Date.now();
   try {
     const { data: c } = await sb.from('config').select('value').eq('key', 'parcheggio').maybeSingle();
-    const id = c?.value?.mappa;
+    const id = c?.value?.mappa, iv = c?.value?.iv || 0;
     if (!id) { pk = { map: null, occ: {} }; pkSave(); pkRender(); pkSubscribe(); return; }
-    const { data: m, error } = await sb.from('parcheggio_mappe').select('*').eq('id', id).maybeSingle();
+    // stessa mappa e stessa foto: scarico solo i posti (pochi KB), la foto ce l'ho già
+    const sameImg = pk.map?.id === id && pk.map.img && (pk.map.iv || 0) === iv;
+    const cols = sameImg ? 'id,nome,w,h,posti' : '*';
+    const { data: m, error } = await sb.from('parcheggio_mappe').select(cols).eq('id', id).maybeSingle();
     if (error || !m) { pkRender(); return; }
+    if (sameImg) m.img = pk.map.img;
+    const changed = pk.map && (pk.map.id !== m.id || JSON.stringify(pk.map.posti) !== JSON.stringify(m.posti || []));
     const { data: rows } = await sb.from('parcheggio_posti').select('s,occ,u,by').eq('mappa', id);
     const occ = {};
     (rows || []).forEach(r => { occ[r.s] = { occ: r.occ, u: +r.u || 0, by: r.by }; });
     // le modifiche fatte offline su questo telefono vincono se più recenti
     Object.entries(pkQ).forEach(([s, q]) => { if (q.mappa === id && (!occ[s] || q.u > occ[s].u)) occ[s] = q; });
-    pk = { map: { id: m.id, nome: m.nome, img: m.img, w: m.w, h: m.h, posti: m.posti || [] }, occ };
+    const sameView = pk.map?.id === m.id && pk.map.w === m.w && pk.map.h === m.h;
+    pk = { map: { id: m.id, nome: m.nome, img: m.img, w: m.w, h: m.h, iv, posti: m.posti || [] }, occ };
     pkSave();
-    if (!pkEdit) pkFit();
+    if (!sameView) pkFit();                     // non sposto lo zoom se è la stessa mappa
+    if (changed && !$('#page-parking').hidden) toast('🗺️ Mappa aggiornata');
     pkRender();
     pkSubscribe();
     pkFlush();
@@ -111,6 +120,7 @@ function pkRender() {
   $('#pkEmpty').hidden = !!m;
   $('#pkSvg').style.visibility = m ? 'visible' : 'hidden';
   $('#pkName').textContent = m ? (m.nome || 'Parcheggio').toUpperCase() : 'PARCHEGGIO';
+  $('#pkOff').hidden = pkLive();
   if (m) {
     const img = $('#pkImg');
     if (m.img) { img.setAttribute('href', m.img); img.setAttribute('width', m.w); img.setAttribute('height', m.h); img.style.display = ''; }
@@ -431,19 +441,35 @@ const PK_EDIT = {
   },
   async salva() {
     if (!pkLive()) return toast('Serve la connessione (⚡ Live) per salvare la mappa', 'err');
+    if (pkEdit.saving) return;
     const d = pkEdit.draft;
-    const row = { nome: d.nome || 'Parcheggio', img: d.img || '', w: Math.round(d.w), h: Math.round(d.h), posti: d.posti, updated_at: new Date().toISOString() };
-    let id = d.id;
-    if (id) { const { error } = await sb.from('parcheggio_mappe').update(row).eq('id', id); if (error) return toast('Errore: ' + error.message, 'err'); }
-    else {
-      const { data, error } = await sb.from('parcheggio_mappe').insert(row).select('id').single();
-      if (error) return toast('Errore: ' + error.message, 'err');
-      id = data.id;
+    const imgChanged = !d.id || !!pkEdit.imgChanged;
+    const row = { nome: d.nome || 'Parcheggio', w: Math.round(d.w), h: Math.round(d.h), posti: d.posti, updated_at: new Date().toISOString() };
+    if (imgChanged) row.img = d.img || '';            // la foto si rimanda solo se l'hai cambiata
+    pkEdit.saving = true;
+    const btn = $('#pkEditBtn'); btn.disabled = true; btn.textContent = '⏳ Salvo…';
+    // la vedi subito: non aspetto il server
+    const iv = imgChanged ? Date.now() : (d.iv || pk.map?.iv || 0);
+    const prevMap = pk.map, editing = pkEdit;
+    pk.map = { ...JSON.parse(JSON.stringify(d)), iv };
+    pkEdit = null; pkRender();
+    let id = d.id, err = null;
+    try {
+      if (id) { const { error } = await sb.from('parcheggio_mappe').update(row).eq('id', id); err = error; }
+      else {
+        const { data, error } = await sb.from('parcheggio_mappe').insert(row).select('id').single();
+        err = error; if (data) id = data.id;
+      }
+      if (!err) { const { error } = await sb.from('config').upsert({ key: 'parcheggio', value: { mappa: id, v: Date.now(), iv }, updated_at: new Date().toISOString() }); err = error; }
+    } catch (e) { err = e; }
+    btn.disabled = false;
+    if (err) {   // non salvata: torno in modifica senza perdere niente
+      pk.map = prevMap; pkEdit = { ...editing, saving: false }; pkRender();
+      return toast('Non salvata: ' + (err.message || err) + ' · riprova', 'err');
     }
-    await sb.from('config').upsert({ key: 'parcheggio', value: { mappa: id, v: Date.now() }, updated_at: new Date().toISOString() });
-    pkEdit = null;
+    pk.map.id = id; pkLastLoad = Date.now(); pkSave(); pkRender();
+    if (!d.id) pkSubscribe();
     toast('💾 Mappa salvata: la vedono tutti i telefoni');
-    await pkLoad();
   },
   async esci() {
     const r = await modal({ title: 'Uscire senza salvare?', text: 'Le modifiche alla mappa vanno perse.', ok: 'Esci', danger: true });
@@ -477,7 +503,7 @@ $('#pkFile').addEventListener('change', async e => {
       const fx = w / d.w, fy = h / d.h;
       d.posti.forEach(p => { p.x *= fx; p.y *= fy; p.w *= fx; p.h *= fy; });
     }
-    d.img = url; d.w = w; d.h = h;
+    d.img = url; d.w = w; d.h = h; pkEdit.imgChanged = true;
     pkRender(); pkFit();
     toast('🖼️ Sfondo caricato');
   } catch { toast('Immagine non valida', 'err'); }
@@ -547,10 +573,13 @@ async function pkMapsMenu() {
 
 /* ─── AVVIO ─── */
 window.pkOnLive = () => pkLoad();
-window.pkShow = () => { pkRender(); if (!pkEdit) pkFit(); };
+/* aprendo il tab Parcheggio ricarico sempre l'ultima versione (max una volta ogni 1,5 s) */
+window.pkShow = () => { pkRender(); if (!pkEdit) { pkFit(); if (pkLive() && Date.now() - pkLastLoad > 1500) pkLoad(); } };
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && pkLive()) setTimeout(pkLoad, 800); });
 pkRender();
 if (pk.map) setTimeout(pkFit, 50);
 if (pkLive()) pkLoad();
 setInterval(() => { if (Object.keys(pkQ).length) pkFlush(); }, 10000);
 /* chi è in postazione Parcheggio apre direttamente la mappa */
 if (settings.role === 'parcheggio') { curPage = 'parking'; showPage('parking'); }
+window.pkShowState = () => { const o = $('#pkOff'); if (o) o.hidden = pkLive(); };

@@ -63,6 +63,7 @@ async function sbStart(pw) {
         sbOn = st === 'SUBSCRIBED';
         if (sbOn && !was) { sbReload(); sbFlush(); setTimeout(() => { window.loadCassaCfg?.(); window.processJobs?.(); window.pkOnLive?.(); }, 300); }
         renderSyncPill();
+        window.pkShowState?.();
       });
   } catch (e) { console.warn('Supabase:', e); sbErr = 'err'; }
   finally { sbStarting = false; renderSyncPill(); }
