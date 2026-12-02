@@ -44,6 +44,12 @@ async function sbStart(pw) {
   try {
     sb ||= window.supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, storageKey: 'pt4_sb_auth', autoRefreshToken: true } });
     let { data: { session } } = await sb.auth.getSession();
+    // il login salvato sul telefono può essere scaduto: lo verifico col server.
+    // Senza login valido Supabase risponde "vuoto" (niente ingressi) senza dare errori.
+    if (session) {
+      const { data: u } = await sb.auth.getUser();
+      if (!u?.user) { try { await sb.auth.signOut({ scope: 'local' }); } catch {} session = null; }
+    }
     if (!session) {
       const p = pw || staffKey();
       if (!p) return;
@@ -210,6 +216,13 @@ window.sbListaSelezionati = async () => {
 };
 
 window.addEventListener('online', () => setTimeout(() => sbOn ? sbFlush() : sbStart(), 800));
+// rete di sicurezza: ogni minuto rilegge tutti gli ingressi da Supabase (se il tempo reale ha perso qualcosa, si recupera)
+setInterval(async () => {
+  if (document.visibilityState !== 'visible' || !isAuthed() || !sb || !sbOn) return;
+  const { data: u } = await sb.auth.getUser().catch(() => ({ data: null }));
+  if (!u?.user) { sbOn = false; renderSyncPill(); sbStart(); return; }   // login scaduto: rientro
+  sbReload();
+}, 60000);
 window.addEventListener('offline', () => { sbOn = false; renderSyncPill(); });
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible' || !isAuthed()) return;
