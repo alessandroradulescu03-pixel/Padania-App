@@ -559,9 +559,36 @@ async function loadCassaCfg() {
 
 window.loadCassaCfg = loadCassaCfg;
 window.processJobs = processJobs;
+/* ─── NUMERO RICEVUTE: vedere e cambiare il prossimo numero (uguale per tutte le casse) ─── */
+const numRic = n => (cassaCfg.ricevuta?.prefisso || '') + String(n).padStart(4, '0');
+async function editNumeroRicevute() {
+  if (!window.sbLive?.() || typeof sb === 'undefined' || !sb) return toast('Serve il collegamento al sito per cambiare il numero', 'err');
+  const { data, error } = await sb.rpc('numero_ricevute');
+  if (error) return toast(/function|does not exist|schema cache/i.test(error.message) ? 'Su Supabase manca lo script SQL 07 (numero ricevute)' : 'Non riesco a leggere il numero: ' + error.message, 'err');
+  const res = await modal({
+    title: '🔢 Numero ricevute',
+    text: `Ultima emessa: N. ${data.ultimo_usato ? numRic(data.ultimo_usato) : '—'} · La prossima sarà N. ${numRic(data.prossimo)}. Il numero è uguale per tutte le casse.`,
+    body: `<label class="field"><span>Prossimo numero di ricevuta</span><input id="rnN" type="number" inputmode="numeric" min="1" step="1" value="${data.prossimo}"></label>`,
+    ok: 'Salva', focus: '#rnN'
+  });
+  if (!res.ok) return;
+  const n = parseInt($('#rnN').value, 10);
+  if (!(n >= 1)) return toast('Scrivi un numero valido (da 1 in su)', 'err');
+  if (n === data.prossimo) return;
+  if (n <= data.ultimo_usato) {
+    const c = await modal({ title: '⚠️ Numero già usato', text: `La ricevuta N. ${numRic(data.ultimo_usato)} è già stata emessa: ripartendo da ${numRic(n)} ci saranno ricevute con lo stesso numero. Continuare?`, ok: 'Sì, riparti da qui', danger: true });
+    if (!c.ok) return;
+  }
+  const r = await sb.rpc('imposta_numero_ricevute', { p_prossimo: n });
+  if (r.error) return toast('Numero non salvato: ' + r.error.message, 'err');
+  toast(`✓ La prossima ricevuta sarà N. ${numRic(n)}`);
+  const t = $('#rnTxt'); if (t) t.textContent = `La prossima sarà N. ${numRic(n)}`;
+}
+
 Object.assign(ACTIONS, {
   cassaClose: () => closeCassa(),
   cassaListino: () => editListino(),
+  cassaNumero: () => editNumeroRicevute(),
   cassaExport: () => exportCassa()
 });
 
