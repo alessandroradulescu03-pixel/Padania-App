@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=6.2">
+<link rel="stylesheet" href="style.css?v=6.3">
 <link rel="stylesheet" href="natale.css">
 <script src="natale.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
@@ -237,185 +237,123 @@
   <main id="page-tools" class="page" hidden>
     <h2 class="page-title display">Strumenti</h2>
 
-    <div class="group-label">Evento</div>
-    <div class="menu">
-      <button class="menu-item" data-action="openStats"><span class="mi-ico">▥</span><span><b>Statistiche</b><small>Ingressi, fasce orarie, operatori</small></span></button>
-      <button class="menu-item" data-action="cassaClose"><span class="mi-ico">🧾</span><span><b>Chiusura cassa</b><small>Incassi contanti / POS · Excel</small></span></button>
-      <button class="menu-item" data-action="cassaListino"><span class="mi-ico">🏷️</span><span><b>Listino cassa</b><small>Prezzi dell'ingresso e voci fisse</small></span></button>
+    <!-- sezioni: si tocca quella che serve -->
+    <div class="tools-tabs" id="toolsTabs" role="tablist">
+      <button class="on" data-sec="lista" role="tab"><span>📋</span>Lista</button>
+      <button data-sec="evento" role="tab"><span>📊</span>Evento</button>
+      <button data-sec="cassa" role="tab"><span>🧾</span>Cassa</button>
+      <button data-sec="telefono" role="tab"><span>📱</span>Telefono</button>
+      <button data-sec="avanzate" role="tab"><span>🛠</span>Avanzate</button>
     </div>
 
-    <div class="group-label">App</div>
-    <div class="menu">
-      <button class="menu-item" data-action="updateApp"><span class="mi-ico">🔄</span><span><b>Aggiorna app</b><small id="updTxt">Versione</small></span></button>
-    </div>
+    <!-- 📋 LISTA -->
+    <section class="tools-sec" data-sec="lista">
+      <p class="sec-intro">Chi deve entrare: i selezionati dell'admin del sito.</p>
+      <div class="online-card" id="onlineCard">
+        <div class="online-status"><i id="onlineDot"></i><div><b id="onlineTitle">Collegamento…</b><small id="onlineSub">—</small></div></div>
+      </div>
+      <div class="menu">
+        <button class="menu-item" data-action="loadOnline"><span class="mi-ico">🌐</span><span><b>Scarica selezionati dal sito</b><small>Solo i Selezionati dell'admin · poi si aggiorna da solo</small></span></button>
+        <label for="fileInput" class="menu-item"><span class="mi-ico">📥</span><span><b>Carica lista da Excel</b><small>Piano B senza internet: l'Excel “Per l'app check-in” dell'admin</small></span></label>
+        <button class="menu-item" data-action="showDups"><span class="mi-ico">👯</span><span><b>Controlla doppioni</b><small>Stessa mail, telefono o targa</small></span></button>
+      </div>
+    </section>
 
-    <div class="group-label">Collegamento online</div>
-    <div class="online-card" id="onlineCard">
-      <div class="online-status"><i id="onlineDot"></i><div><b id="onlineTitle">Non collegato</b><small id="onlineSub">Funziona solo su questo telefono</small></div></div>
-    </div>
-    <div class="menu">
-      <button class="menu-item" data-action="loadOnline"><span class="mi-ico">🌐</span><span><b>Scarica / aggiorna selezionati dal sito</b><small>Solo i Selezionati dell'admin · si aggiorna da solo</small></span></button>
-      <div class="menu-item static"><span class="mi-ico">🔁</span><span><b>Sincronizza tra telefoni</b><small>Tutti vedono gli stessi check-in</small></span>
-        <label class="switch"><input type="checkbox" id="syncToggle"><i></i></label></div>
-      <button class="menu-item" data-action="syncNow"><span class="mi-ico">⚡</span><span><b>Sincronizza adesso</b><small id="lastSyncTxt">Mai sincronizzato</small></span></button>
-      <button class="menu-item" data-action="deviceName"><span class="mi-ico">📱</span><span><b>Il tuo nome (operatore)</b><small id="deviceTxt">—</small></span></button>
-      <button class="menu-item" data-action="role"><span class="mi-ico">🧭</span><span><b>Postazione</b><small id="roleTxt">—</small></span></button>
-      <button class="menu-item" data-action="scriptUrl"><span class="mi-ico">🔗</span><span><b>Indirizzo script Google</b><small>🔒 Solo amministratore</small></span></button>
-    </div>
+    <!-- 📊 EVENTO -->
+    <section class="tools-sec" data-sec="evento" hidden>
+      <p class="sec-intro">Durante e dopo l'evento: numeri, limiti e report.</p>
+      <div class="menu">
+        <button class="menu-item" data-action="openStats"><span class="mi-ico">▥</span><span><b>Statistiche</b><small>Ingressi, fasce orarie, operatori</small></span></button>
+        <button class="menu-item" data-action="capacity"><span class="mi-ico">🚗</span><span><b>Capienza massima</b><small id="capSet">Non impostata</small></span></button>
+        <button class="menu-item" data-action="screen"><span class="mi-ico">📺</span><span><b>Schermo live</b><small>Contatore per tablet o TV dell'organizzazione</small></span></button>
+      </div>
+      <div class="group-label">Report di fine serata</div>
+      <div class="menu">
+        <button class="menu-item" data-action="export"><span class="mi-ico">📊</span><span><b>Esporta Excel</b><small>Tutti o solo gli assenti · con orari e note</small></span></button>
+        <button class="menu-item" data-action="pdf"><span class="mi-ico">📄</span><span><b>Riepilogo PDF</b><small>Da mandare all'organizzazione</small></span></button>
+      </div>
+    </section>
 
-    <div class="group-label">Lista e report</div>
-    <div class="menu">
-      <label for="fileInput" class="menu-item"><span class="mi-ico">📥</span><span><b>Carica lista da file</b><small>Excel o CSV · i check-in già fatti restano</small></span></label>
-      <button class="menu-item" data-action="export"><span class="mi-ico">📊</span><span><b>Esporta Excel</b><small>Con orari di entrata/uscita e note</small></span></button>
-      <button class="menu-item" data-action="exportWaiting"><span class="mi-ico">⏳</span><span><b>Esporta solo assenti</b><small>Chi non si è ancora presentato</small></span></button>
-      <button class="menu-item" data-action="pdf"><span class="mi-ico">📄</span><span><b>Riepilogo PDF</b><small>Da mandare all'organizzazione</small></span></button>
-      <button class="menu-item" data-action="showDups"><span class="mi-ico">👯</span><span><b>Controlla doppioni</b><small>Stessa mail, telefono o targa</small></span></button>
-    </div>
+    <!-- 🧾 CASSA -->
+    <section class="tools-sec" data-sec="cassa" hidden>
+      <p class="sec-intro">Per chi sta al bancone cassa.</p>
+      <div class="menu">
+        <button class="menu-item" data-action="cassaListino"><span class="mi-ico">🏷️</span><span><b>Listino cassa</b><small>Prezzi dell'ingresso e voci fisse</small></span></button>
+        <button class="menu-item" data-action="cassaClose"><span class="mi-ico">🧾</span><span><b>Chiusura cassa</b><small>Incassi contanti / POS · Excel</small></span></button>
+      </div>
+    </section>
 
-    <div class="group-label">Impostazioni</div>
-    <div class="menu">
-      <div class="menu-item static"><span class="mi-ico">🔠</span><span><b>Testo grande</b><small>Più leggibile all'aperto</small></span>
-        <label class="switch"><input type="checkbox" id="bigToggle"><i></i></label></div>
-      <div class="menu-item static"><span class="mi-ico">🔆</span><span><b>Schermo sempre acceso</b><small>Evita lo standby durante l'evento</small></span>
-        <label class="switch"><input type="checkbox" id="wakeToggle" checked><i></i></label></div>
-      <div class="menu-item static"><span class="mi-ico">🔊</span><span><b>Suono e vibrazione</b><small>Feedback quando scansioni</small></span>
-        <label class="switch"><input type="checkbox" id="soundToggle" checked><i></i></label></div>
-      <button class="menu-item" data-action="capacity"><span class="mi-ico">🚗</span><span><b>Capienza massima</b><small id="capSet">Non impostata</small></span></button>
-      <button class="menu-item" data-action="screen"><span class="mi-ico">📺</span><span><b>Schermo live</b><small>Contatore per tablet o TV dell'organizzazione</small></span></button>
-      <button class="menu-item" data-action="backup"><span class="mi-ico">💾</span><span><b>Salva backup</b><small>File con lista, check-in e note</small></span></button>
-      <button class="menu-item" data-action="restore"><span class="mi-ico">♻️</span><span><b>Ripristina backup</b><small>Ricarica un file di backup .json</small></span></button>
-    </div>
+    <!-- 📱 QUESTO TELEFONO -->
+    <section class="tools-sec" data-sec="telefono" hidden>
+      <p class="sec-intro">Valgono solo su questo telefono.</p>
+      <div class="menu">
+        <button class="menu-item" data-action="deviceName"><span class="mi-ico">👤</span><span><b>Il tuo nome</b><small id="deviceTxt">—</small></span></button>
+        <button class="menu-item" data-action="role"><span class="mi-ico">🧭</span><span><b>Postazione</b><small id="roleTxt">—</small></span></button>
+      </div>
+      <div class="group-label">Comodità</div>
+      <div class="menu">
+        <div class="menu-item static"><span class="mi-ico">🔆</span><span><b>Schermo sempre acceso</b><small>Evita lo standby durante l'evento</small></span>
+          <label class="switch"><input type="checkbox" id="wakeToggle" checked><i></i></label></div>
+        <div class="menu-item static"><span class="mi-ico">🔊</span><span><b>Suono e vibrazione</b><small>Feedback quando scansioni</small></span>
+          <label class="switch"><input type="checkbox" id="soundToggle" checked><i></i></label></div>
+        <div class="menu-item static"><span class="mi-ico">🔠</span><span><b>Testo grande</b><small>Più leggibile all'aperto</small></span>
+          <label class="switch"><input type="checkbox" id="bigToggle"><i></i></label></div>
+      </div>
+      <div class="group-label">Accesso</div>
+      <div class="menu">
+        <div class="menu-item static" id="bioRow" hidden><span class="mi-ico">🙂</span><span><b id="bioLabel">Accesso con Face ID</b><small>Entra senza scrivere la password</small></span>
+          <label class="switch"><input type="checkbox" id="bioToggle"><i></i></label></div>
+        <button class="menu-item" data-action="logout"><span class="mi-ico">🔒</span><span><b>Blocca app</b><small>Richiede di nuovo la password</small></span></button>
+      </div>
+    </section>
 
-    <div class="group-label">Zona pericolosa</div>
-    <div class="menu">
-      <button class="menu-item danger" data-action="resetCheckins"><span class="mi-ico">🔄</span><span><b>Azzera check-in</b><small>Tiene la lista · vale per tutti i telefoni collegati</small></span></button>
-      <button class="menu-item danger" data-action="clearAll"><span class="mi-ico">🗑</span><span><b>Cancella dati dal telefono</b><small>Non tocca il Foglio Google</small></span></button>
-      <div class="menu-item static" id="bioRow" hidden><span class="mi-ico">🙂</span><span><b id="bioLabel">Accesso con Face ID</b><small>Entra senza scrivere la password</small></span>
-        <label class="switch"><input type="checkbox" id="bioToggle"><i></i></label></div>
-      <button class="menu-item" data-action="logout"><span class="mi-ico">🔒</span><span><b>Blocca app</b><small>Richiede di nuovo la password</small></span></button>
-    </div>
+    <!-- 🛠 AVANZATE -->
+    <section class="tools-sec" data-sec="avanzate" hidden>
+      <p class="sec-intro">Da usare raramente.</p>
+      <div class="menu">
+        <button class="menu-item" data-action="forceUpdate"><span class="mi-ico">🔄</span><span><b>Aggiorna app</b><small id="updTxt">Versione</small></span></button>
+        <button class="menu-item" data-action="backup"><span class="mi-ico">💾</span><span><b>Salva backup</b><small>File con lista, check-in e note</small></span></button>
+        <button class="menu-item" data-action="restore"><span class="mi-ico">♻️</span><span><b>Ripristina backup</b><small>Ricarica un file di backup .json</small></span></button>
+      </div>
+      <div class="group-label">Zona pericolosa</div>
+      <div class="menu">
+        <button class="menu-item danger" data-action="resetCheckins"><span class="mi-ico">⟲</span><span><b>Azzera check-in</b><small>Tiene la lista · vale per tutti i telefoni</small></span></button>
+        <button class="menu-item danger" data-action="clearAll"><span class="mi-ico">🗑</span><span><b>Cancella dati dal telefono</b><small>Non tocca il sito né l'admin</small></span></button>
+      </div>
+    </section>
 
     <details class="guide">
       <summary>📖 Come funziona</summary>
-
       <h4>🚀 Prima dell'evento</h4>
       <ol>
-        <li><b>Installa l'app</b>: apri il link dal telefono e fai <i>Condividi → Aggiungi a Home</i>. Si apre a tutto schermo come un'app vera.</li>
-        <li><b>Accedi</b> con la password dello staff e scrivi <b>il tuo nome</b>: verrà firmato su ogni ingresso e uscita che registri. Puoi cambiarlo in <i>Strumenti → Il tuo nome</i>.</li>
-        <li><b>Attiva Face ID</b> (o l'impronta su Android) quando l'app te lo propone: le volte dopo basta toccare <b>“Entra con Face ID”</b>. La password funziona sempre come riserva.</li>
-        <li>Imposta la <b>capienza massima</b> in <i>Strumenti</i> se c'è un limite di posti.</li>
-        <li><b>Scarica i selezionati dal sito</b> (serve internet): arrivano solo le persone che nell'admin del sito hai messo tra i <b>Selezionati</b>, e la lista si aggiorna da sola quando ne selezioni o scarti altre. In alternativa puoi caricare l'Excel scaricato dall'admin.</li>
-        <li>Fallo su <b>ogni telefono dello staff</b>: la sincronizzazione si attiva da sola.</li>
+        <li><b>Installa l'app</b>: apri il link dal telefono e fai <i>Condividi → Aggiungi a Home</i>.</li>
+        <li><b>Accedi</b> con la password dello staff e scrivi <b>il tuo nome</b>: viene firmato su ogni ingresso che registri.</li>
+        <li>In <i>Lista</i> premi <b>Scarica selezionati dal sito</b>: arrivano le persone che nell'admin hai messo tra i <b>Selezionati</b>. Poi la lista si aggiorna da sola.</li>
+        <li>Fallo su <b>ogni telefono dello staff</b>, con internet e l'app aggiornata. I telefoni restano sincronizzati da soli.</li>
       </ol>
-
-      <h4>✓ Far entrare le persone</h4>
+      <h4>✓ Far entrare</h4>
       <ul>
-        <li><b>Scansiona QR</b>: il QR della mail di conferma contiene la targa. Lo scanner resta aperto, così passano più persone di fila, e registra anche <b>con quale auto</b> è entrato chi ne ha più di una.</li>
-        <li>Se chiudi lo scanner e lo riapri entro 3 minuti, la fotocamera riparte subito senza chiedere di nuovo il permesso.</li>
-        <li>Lo scanner ti avvisa con colore, suono e vibrazione: <span class="g-ok">verde</span> = entrato, <span class="g-warn">arancione</span> = già dentro o da controllare, <span class="g-bad">rosso</span> = non trovato o scartato.</li>
-        <li><b>Cerca</b> per nome, cognome, targa (anche senza spazi: “ab123cd”), email o iniziali (“mr” = Mario Rossi). Con 🎙 puoi dettare il nome.</li>
-        <li>Tocca il pulsante <b>✓</b> sulla persona per registrare l'ingresso. Dopo ogni ingresso compare <b>Annulla</b> per qualche secondo, se hai sbagliato persona.</li>
-        <li><b>＋</b> aggiunge chi si iscrive direttamente all'ingresso: compare con il tag “Aggiunto all'ingresso” anche sugli altri telefoni.</li>
-        <li><b>Gruppi:</b> chi si è iscritto dal sito con altre persone ha accanto “+ nomi”, gli altri “con …”. Quando fai entrare (o scansioni) chi si è iscritto, l'app chiede per ognuno <b>“C'è anche…?”</b>: con <b>Sì</b> entra anche lui, con <b>No</b> resta fuori. Il QR di un amico fa entrare solo lui.</li>
+        <li><b>Scansiona QR</b>: è il QR della mail di selezione, uno per ogni auto. Va bene anche la targa.</li>
+        <li>Lo scanner usa colori, suono e vibrazione: <span class="g-ok">verde</span> = entrato, <span class="g-warn">arancione</span> = già dentro o da controllare, <span class="g-bad">rosso</span> = non trovato o scartato.</li>
+        <li><b>Cerca</b> per nome, cognome o targa (anche senza spazi). Il pulsante <b>✓</b> registra l'ingresso; subito dopo compare <b>Annulla</b>.</li>
+        <li><b>Gruppi</b>: chi si è iscritto con altre persone ha “+ nomi”. Quando entra, l'app chiede per ognuno <b>“C'è anche…?”</b>: Sì = entra anche lui, No = resta fuori. Il QR di un amico fa entrare solo lui.</li>
+        <li><b>＋</b> aggiunge chi non è in lista: compare come “Aggiunto all'ingresso” su tutti i telefoni.</li>
+        <li>Su chi è dentro, ✓ permette di segnare l'<b>uscita</b> o annullare l'ingresso; ↩ lo fa rientrare.</li>
       </ul>
-
-      <h4>🚦 Stato delle iscrizioni</h4>
+      <h4>📶 Collegamento</h4>
       <ul>
-        <li>Lo <b>Stato</b> del Foglio Google è colorato su ogni scheda: <span class="g-ok">Selezionato</span>, <span class="g-warn">Da valutare</span>, <span class="g-bad">Scartato</span>.</li>
-        <li>Di default la lista e i contatori mostrano <b>solo i Selezionati</b> (più chi è registrato in loco o già entrato). Tocca <b>✅ Solo selezionati</b> sopra la lista per vedere tutti gli iscritti. Cercando per nome trovi comunque anche i non selezionati, e l'app ti avvisa prima di farli entrare.</li>
-        <li>Chi non è selezionato <b>non entra in automatico</b>: l'app chiede conferma (“Fai entrare comunque”).</li>
-        <li>La lista si riaggiorna da sola ogni 5 minuti: se cambi lo Stato nel Foglio, l'app lo vede.</li>
+        <li>In alto <span class="g-ok">⚡ Live</span> = tutti i telefoni vedono gli stessi ingressi in tempo reale.</li>
+        <li><b>Senza campo l'app funziona lo stesso</b>: salva sul telefono e invia appena torna internet.</li>
       </ul>
-
-      <h4>🚗 Capienza</h4>
+      <h4>💡 Consigli</h4>
       <ul>
-        <li>In <i>Strumenti → Capienza massima</i> imposti quante persone possono stare dentro insieme (conta chi è <b>dentro ora</b>: chi esce libera il posto).</li>
-        <li>Al <b>75%</b> compare <span class="g-warn">“Quasi al completo”</span>, al <b>90%</b> <span class="g-warn">“Ultimi posti”</span>, al <b>100%</b> <span class="g-bad">“Capienza raggiunta”</span>, con suono e avviso.</li>
-        <li>A capienza piena l'app chiede conferma prima di far entrare altri (“Fai entrare comunque”), anche dallo scanner.</li>
-        <li>La capienza si imposta su ogni telefono.</li>
-      </ul>
-
-      <h4>↗ Uscite e rientri</h4>
-      <ul>
-        <li>Su chi è già dentro, il pulsante ✓ ti fa scegliere <b>Segna uscita</b> oppure <b>Annulla ingresso</b> (se era un errore).</li>
-        <li>Chi è uscito ha il pulsante <b>↩</b>: un tocco e risulta rientrato.</li>
-        <li>Se scansioni qualcuno che è già dentro, puoi segnare l'uscita direttamente dallo scanner.</li>
-      </ul>
-
-      <h4>👤 Scheda persona</h4>
-      <ul>
-        <li><b>Tocca una scheda</b> per vedere tutti i dati dell'iscrizione: telefono, email e Instagram sono cliccabili, le foto si aprono.</li>
-        <li>Lo <b>storico</b> mostra ogni entrata, uscita e annullamento con l'orario e <b>chi l'ha registrato</b>.</li>
-        <li>Da qui aggiungi o modifichi una <b>nota</b> (es. “pass VIP”, “pagamento da verificare”).</li>
-      </ul>
-
-      <h4>🔁 Più telefoni insieme</h4>
-      <ul>
-        <li>Con la sincronizzazione attiva, tutti i telefoni vedono gli stessi ingressi <b>in pochi secondi</b>: nessuno può entrare due volte.</li>
-        <li>In alto vicino al nome della lista: <span class="g-ok">● LIVE</span> = tutto collegato, <span class="g-warn">da inviare</span> = sta mandando le modifiche, <span class="g-bad">Offline</span> = manca la rete.</li>
-        <li><b>Senza campo l'app funziona lo stesso</b>: salva tutto sul telefono e lo invia appena torna internet.</li>
-        <li>Nel Foglio Google, scheda <b>Check-in</b>, trovi in tempo reale chi è entrato, a che ora, chi l'ha fatto entrare e le uscite.</li>
-      </ul>
-
-      <h4>📺 Schermo live</h4>
-      <ul>
-        <li>In <i>Strumenti → Schermo live</i> si apre il cruscotto da mettere su un tablet, un PC o una TV per l'organizzazione. La prima volta chiede la password dello staff.</li>
-        <li><b>Dentro ora</b> in grande, con iscritti, attesi, % arrivati e usciti. I numeri “scorrono” quando cambiano.</li>
-        <li><b>Contagiri</b>: con la capienza impostata mostra i posti occupati, con la zona rossa finale e l'arco che diventa arancione e poi rosso; senza capienza mostra la % di arrivati.</li>
-        <li><b>Attività live</b>: tutti i movimenti in tempo reale, con colori diversi per <span class="g-ok">entrate e rientri</span>, <span style="color:#6ea8ff;font-weight:700">uscite</span>, <span style="color:#b58cff;font-weight:700">aggiunti in loco</span> e <span class="g-bad">annullati</span>, più chi l'ha fatto (“da Ale”) e l'auto.</li>
-        <li>A ogni ingresso compare in grande il <b>“Benvenuto”</b> con il nome (o “Bentornato” per chi rientra).</li>
-        <li><b>Grafico</b> degli ingressi ogni 15 minuti, con la fascia di punta evidenziata.</li>
-        <li>Si aggiorna da solo in <b>1-3 secondi</b>; in alto <span class="g-ok">● LIVE</span> conferma che è collegato.</li>
-        <li>Il tasto <b>Schermo intero</b> nasconde tutto il resto; il puntatore del mouse sparisce da solo.</li>
-        <li>Se lo schermo è visibile al pubblico, aggiungi <b>?nomi=0</b> in fondo all'indirizzo: niente nomi e niente “Benvenuto”. Con <b>?cap=100</b> imposti la capienza direttamente dall'indirizzo.</li>
-      </ul>
-
-      <h4>🔎 Filtri e controlli</h4>
-      <ul>
-        <li><b>Tutti / Attesi / Entrati</b> per filtrare la lista; <b>Ordina</b> per cognome, ultimi movimenti o Stato.</li>
-        <li>Il riquadro in alto mostra entrati, <b>dentro ora</b>, usciti e attesi.</li>
-        <li>👯 <b>Doppioni</b>: l'app segnala chi ha la stessa email, telefono o targa di un altro iscritto.</li>
-      </ul>
-
-      <h4>📊 Statistiche e report</h4>
-      <ul>
-        <li><b>Statistiche</b>: ingressi ogni 15 minuti, fascia di punta, ritmo medio, numeri per Stato, <b>ingressi per operatore</b> e ultimi movimenti.</li>
-        <li><b>Esporta Excel</b>: tutti gli iscritti con orari, chi li ha fatti entrare/uscire, auto, note e storico. C'è anche “solo assenti”.</li>
-        <li><b>Riepilogo PDF</b>: da mandare all'organizzazione a fine evento.</li>
-        <li>Sul telefono i file si aprono nel menu Condividi (Salva su File, WhatsApp, Mail…).</li>
-      </ul>
-
-      <h4>⚙️ Impostazioni utili</h4>
-      <ul>
-        <li><b>Testo grande</b> per leggere meglio all'aperto.</li>
-        <li><b>Schermo sempre acceso</b> per non far andare in standby il telefono all'ingresso.</li>
-        <li><b>Suono e vibrazione</b> per il feedback dello scanner.</li>
-        <li><b>Salva / Ripristina backup</b>: una copia di sicurezza di lista, ingressi e note.</li>
-        <li><b>Accesso con Face ID</b>: attivalo o disattivalo quando vuoi.</li>
-        <li><b>Blocca app</b> richiede di nuovo l'accesso (si richiede da solo anche quando chiudi l'app del tutto).</li>
-        <li><b>Indirizzo script Google</b> è protetto dalla <b>password admin</b>: lo staff non può modificarlo per sbaglio.</li>
-        <li>Fotocamera e microfono: per non far chiedere il permesso ogni volta, su iPhone vai in <i>Impostazioni → App → Safari → Fotocamera / Microfono → Consenti</i>.</li>
-      </ul>
-
-      <h4>🔄 Aggiornare l'app</h4>
-      <ul>
-        <li>Quando esce una versione nuova, nella pagina Check-in compare il banner blu <b>“Nuova versione disponibile”</b>: toccalo e l'app si aggiorna da sola.</li>
-        <li>Puoi controllare quando vuoi da <i>Strumenti → Aggiorna app</i>: sotto vedi la versione che hai.</li>
-        <li><b>Lista, check-in, nome e accesso restano</b>: l'aggiornamento cambia solo l'app. Gli ingressi non ancora inviati partono prima di aggiornare.</li>
-        <li>Se qualcosa non torna, in fondo a Strumenti c'è <b>“forza aggiornamento”</b>, che riscarica tutto da capo.</li>
-        <li>Serve internet: aggiorna prima di arrivare all'evento.</li>
-      </ul>
-
-      <h4>💡 Consigli per la serata</h4>
-      <ul>
-        <li>Scarica la lista e <b>aggiorna l'app</b> prima di arrivare all'evento, quando hai una buona connessione: controlla che tutti i telefoni abbiano la stessa versione.</li>
-        <li>Fai una prova con 2 telefoni: un ingresso su uno deve comparire sull'altro.</li>
-        <li>Prepara lo <b>schermo live</b> su un tablet o una TV e controlla che compaia <span class="g-ok">● LIVE</span>.</li>
-        <li>Tieni il telefono in carica o con un powerbank: scanner e schermo acceso consumano.</li>
-        <li>A fine serata: <b>Esporta Excel</b> + <b>Riepilogo PDF</b>.</li>
+        <li>Prova prima con 2 telefoni: un ingresso su uno deve comparire sull'altro.</li>
+        <li>Tieni il telefono in carica: scanner e schermo acceso consumano.</li>
+        <li>A fine serata: <i>Evento → Esporta Excel</i> e <i>Riepilogo PDF</i>.</li>
+        <li>Su iPhone, per non far chiedere ogni volta la fotocamera: <i>Impostazioni → App → Safari → Fotocamera → Consenti</i>.</li>
       </ul>
     </details>
-    <p class="version">PadaniaTuning Check-in · <span id="appVersion"></span> · <button class="link-btn" data-action="forceUpdate">forza aggiornamento</button></p>
+    <p class="version">PadaniaTuning Check-in · <span id="appVersion"></span></p>
   </main>
 </div>
 
@@ -457,9 +395,9 @@
 <div id="toast" role="status"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js" defer></script>
-<script src="script.js?v=6.2" defer></script>
-<script src="sb.js?v=6.2" defer></script>
-<script src="cassa.js?v=6.2" defer></script>
-<script src="parcheggio.js?v=6.2" defer></script>
+<script src="script.js?v=6.3" defer></script>
+<script src="sb.js?v=6.3" defer></script>
+<script src="cassa.js?v=6.3" defer></script>
+<script src="parcheggio.js?v=6.3" defer></script>
 </body>
 </html>

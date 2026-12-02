@@ -518,3 +518,12 @@ input,textarea,select{font-size:max(16px,1em)}
 .grp-ask .avatar{flex:none}
 .grp-ask b{display:block;font-size:17px}
 .grp-ask span{display:block;color:var(--muted);font-size:14px;margin-top:2px}
+
+/* ─── STRUMENTI A SEZIONI ─── */
+.tools-tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:4px 0 16px;position:sticky;top:0;z-index:5;padding:4px 0 6px;background:linear-gradient(var(--bg) 85%,transparent)}
+.tools-tabs button{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0;border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--muted);border-radius:14px;padding:9px 2px 8px;font:inherit;font-size:12px;font-weight:700;letter-spacing:.2px;cursor:pointer;transition:background .15s,color .15s}
+.tools-tabs button span{font-size:19px;line-height:1}
+.tools-tabs button.on{background:var(--silver);color:#0a0a0a;border-color:transparent}
+.tools-sec[hidden]{display:none}
+.tools-sec{animation:fade .2s}
+.sec-intro{color:var(--muted);font-size:13.5px;margin:0 2px 12px}

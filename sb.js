@@ -17,6 +17,7 @@ let sbQueue = load(K_SBQ, {});
 const saveSbQ = () => save(K_SBQ, sbQueue);
 window.sbLive = () => sbOn;
 window.sbPending = () => Object.keys(sbQueue).length;
+window.sbErrore = () => sbErr;
 
 /* unisce una scheda arrivata da fuori con quella del telefono */
 function applyRemote(k, r) {

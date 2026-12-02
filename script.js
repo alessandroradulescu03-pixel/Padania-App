@@ -23,7 +23,7 @@ const DEFAULT_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbweHwQuH_P4c
 const K_LIST = 'pt4_list', K_RECS = 'pt4_recs', K_QUEUE = 'pt4_queue', K_SET = 'pt4_settings', K_KEY = 'pt4_key';
 /* Versione dell'app: AUMENTALA a ogni modifica, così i telefoni si accorgono dell'aggiornamento
    (e cambia anche i ?v=… in index.html: obbliga i telefoni a riscaricare i file) */
-const APP_VERSION = '6.2';
+const APP_VERSION = '6.3';
 const PAGE = 60;
 const SYNC_EVERY = 2500;          // ogni 2,5 s chiede "è cambiato qualcosa?" (risposta leggerissima)
 
@@ -578,6 +578,7 @@ window.addEventListener('online', () => { renderSyncPill(); syncNow(); });
 window.addEventListener('offline', renderSyncPill);
 
 function renderSyncPill() {
+  try { renderOnline(); } catch {}
   const pill = $('#syncPill');
   if (window.sbLive?.()) {            // Supabase collegato: tempo reale
     const p = window.sbPending();
@@ -599,18 +600,24 @@ function renderSyncPill() {
 }
 
 function renderOnline() {
-  const pending = Object.keys(queue).length;
   const dot = $('#onlineDot');
-  let title = 'Non collegato', sub = 'Check-in salvati solo su questo telefono', cls = '';
-  if (settings.sync) {
-    if (sync.error === 'auth') { title = 'Password non accettata'; sub = 'Controlla CHIAVE_STAFF nello script Google'; cls = 'bad'; }
-    else if (!navigator.onLine || sync.error === 'offline') { title = 'Offline'; sub = pending ? `${pending} modifiche da inviare appena torna la rete` : 'Riprovo appena torna la rete'; cls = 'bad'; }
-    else if (sync.error) { title = 'Errore di collegamento'; sub = 'Lo script potrebbe non essere aggiornato'; cls = 'bad'; }
-    else { title = 'Collegato · sincronizzazione attiva'; sub = pending ? `${pending} modifiche in invio…` : 'Tutti i telefoni vedono gli stessi check-in'; cls = 'ok'; }
+  if (!dot) return;
+  const pend = window.sbPending?.() || 0;
+  let title, sub, cls;
+  if (window.sbLive?.()) {
+    title = 'Collegato al sito · LIVE'; cls = 'ok';
+    sub = pend ? `${pend} check-in in invio…` : 'Tutti i telefoni vedono gli stessi check-in';
+  } else if (!navigator.onLine) {
+    title = 'Offline'; cls = 'bad';
+    sub = pend ? `${pend} check-in salvati qui: partono appena torna la rete` : 'L\'app funziona lo stesso e invia appena torna la rete';
+  } else if (window.sbErrore?.() === 'login') {
+    title = 'Password staff non accettata'; cls = 'bad'; sub = 'Blocca l\'app e rientra con la password dello staff';
+  } else {
+    title = 'Collegamento in corso…'; cls = 'warn'; sub = 'Un attimo: mi collego al sito';
   }
   dot.className = cls; $('#onlineTitle').textContent = title; $('#onlineSub').textContent = sub;
-  $('#syncToggle').checked = settings.sync;
-  $('#lastSyncTxt').textContent = sync.last ? `Ultima: ${fmtTime(sync.last)}` : 'Mai sincronizzato';
+  const n = list?.source === 'online' ? list.rows.length : 0;
+  if (n && cls === 'ok') $('#onlineSub').textContent = `${n} in lista · ${sub.toLowerCase()}`;
   $('#deviceTxt').textContent = settings.device;
 }
 
@@ -1258,8 +1265,14 @@ document.addEventListener('click', e => {
 const ACTIONS = {
   loadOnline: () => loadOnline(false),
   syncNow: () => syncNow(true),
-  export: () => exportExcel(false),
   exportWaiting: () => exportExcel(true),
+  async export() {
+    const v = await choose('Esporta Excel', 'Chi vuoi nel file?', [
+      { id: 'tutti', label: '📊 Tutti, con orari di entrata/uscita e note' },
+      { id: 'assenti', label: '⏳ Solo gli assenti (non ancora entrati)' }
+    ]);
+    if (v) exportExcel(v === 'assenti');
+  },
   pdf: () => exportPDF(),
   async showDups() {
     if (!list) return toast('Carica prima una lista', 'err');
@@ -1278,7 +1291,7 @@ const ACTIONS = {
   },
   restore: () => $('#restoreInput').click(),
   async resetCheckins() {
-    const r = await modal({ title: 'Azzerare i check-in?', text: settings.sync ? 'Cancella ingressi, uscite e note su TUTTI i telefoni collegati. Non si può annullare.' : 'Tutti gli ingressi e le note verranno cancellati. La lista resta. Non si può annullare.', ok: 'Azzera', danger: true });
+    const r = await modal({ title: 'Azzerare i check-in?', text: 'Cancella ingressi, uscite e note su TUTTI i telefoni collegati. La lista resta. Non si può annullare.', ok: 'Azzera', danger: true });
     if (!r.ok) return;
     const now = Date.now();
     Object.keys(recs).forEach(k => { recs[k] = { t: 0, o: 0, n: '', v: '', l: [], a: recs[k].a, u: now, d: settings.device }; queue[k] = 1; window.sbQueueAdd?.(k); });
@@ -1286,7 +1299,7 @@ const ACTIONS = {
     toast('Check-in azzerati', 'warn');
   },
   async clearAll() {
-    const r = await modal({ title: 'Cancellare i dati dal telefono?', text: 'Lista, check-in e note vengono rimossi da questo telefono. Il Foglio Google non viene toccato.', ok: 'Cancella', danger: true });
+    const r = await modal({ title: 'Cancellare i dati dal telefono?', text: 'Lista, check-in e note vengono rimossi solo da questo telefono. Il sito, l\'admin e gli altri telefoni non vengono toccati.', ok: 'Cancella', danger: true });
     if (!r.ok) return;
     list = null; recs = {}; queue = {}; dups = {}; dupGroups = [];
     localStorage.removeItem(K_LIST); saveRecs(); lastAction = null;
@@ -1494,18 +1507,21 @@ function applySettings() {
   $('#wakeToggle').checked = settings.wake;
   $('#soundToggle').checked = settings.sound;
   $('#bigToggle').checked = settings.big;
-  $('#syncToggle').checked = settings.sync;
   document.documentElement.classList.toggle('big', settings.big);
   $('#capSet').textContent = settings.capacity ? `${settings.capacity} persone · avviso dal 75%` : 'Non impostata';
 }
+/* ─── STRUMENTI A SEZIONI: Lista · Evento · Cassa · Telefono · Avanzate ─── */
+function toolsSection(sec) {
+  $$('#toolsTabs [data-sec]').forEach(b => b.classList.toggle('on', b.dataset.sec === sec));
+  $$('.tools-sec').forEach(x => { x.hidden = x.dataset.sec !== sec; });
+  try { localStorage.setItem('pt4_toolsSec', sec); } catch {}
+}
+$('#toolsTabs').addEventListener('click', e => { const b = e.target.closest('[data-sec]'); if (b) toolsSection(b.dataset.sec); });
+toolsSection((() => { try { return localStorage.getItem('pt4_toolsSec') || 'lista'; } catch { return 'lista'; } })());
+
 $('#wakeToggle').addEventListener('change', e => { settings.wake = e.target.checked; saveSettings(); settings.wake ? requestWake() : releaseWake(); });
 $('#soundToggle').addEventListener('change', e => { settings.sound = e.target.checked; saveSettings(); if (settings.sound) feedback('ok'); });
 $('#bigToggle').addEventListener('change', e => { settings.big = e.target.checked; saveSettings(); applySettings(); });
-$('#syncToggle').addEventListener('change', e => {
-  settings.sync = e.target.checked; saveSettings();
-  if (settings.sync) { Object.keys(recs).forEach(k => { queue[k] = 1; }); saveRecs(); toast('Sincronizzazione attiva 🔁'); }
-  startSync(); renderOnline(); renderSyncPill();
-});
 
 async function requestWake() {
   if (!settings.wake || !('wakeLock' in navigator) || document.visibilityState !== 'visible') return;
@@ -1584,6 +1600,7 @@ function toast(msg, type = '', actionLabel, actionFn) {
 settings = { ...settings, ...load(K_SET, {}) };
 if (!settings.device) { settings.device = 'Telefono ' + Math.random().toString(36).slice(2, 5).toUpperCase(); saveSettings(); }
 if (!settings.url) settings.url = DEFAULT_SCRIPT_URL;
+settings.sync = false;   // il Foglio Google non si usa più: i telefoni si sincronizzano con Supabase
 list = load(K_LIST, null);
 recs = load(K_RECS, {});
 queue = load(K_QUEUE, {});
