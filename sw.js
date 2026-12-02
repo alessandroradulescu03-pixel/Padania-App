@@ -2,7 +2,7 @@
    - File dell'app: prima la rete, saltando la cache di GitHub Pages (così vedi subito l'ultima versione), cache se offline
    - Librerie e font (SOLO questi siti): prima la cache (non cambiano), così funziona anche senza campo
    - Tutto il resto (Supabase, script Google, API…) NON passa mai dalla cache: dati sempre freschi */
-const CACHE = 'pt-checkin-v6-4';
+const CACHE = 'pt-checkin-v6-5';
 // siti di librerie/font che si possono tenere in cache (i dati di Supabase MAI)
 const CDN = ['cdnjs.cloudflare.com', 'unpkg.com', 'cdn.jsdelivr.net', 'fonts.googleapis.com', 'fonts.gstatic.com'];
 

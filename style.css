@@ -480,7 +480,7 @@ input,textarea,select{font-size:max(16px,1em)}
 .pk-z{font-size:12px;font-weight:700;padding:4px 10px;border-radius:99px;background:var(--ok-bg);color:var(--ok)}
 .pk-z b{color:var(--text);margin-right:2px}
 .pk-z.full{background:rgba(255,90,82,.12);color:var(--bad)}
-.pk-wrap{position:relative;height:calc(100dvh - 300px - var(--safe-b));min-height:340px;border-radius:16px;overflow:hidden;background:#0d0e10;border:1px solid var(--line2);touch-action:none;user-select:none;-webkit-user-select:none}
+.pk-wrap{position:relative;margin:0 auto;max-width:100%;height:calc(100dvh - 300px - var(--safe-b));min-height:340px;border-radius:16px;overflow:hidden;background:#0d0e10;border:1px solid var(--line2);touch-action:none;user-select:none;-webkit-user-select:none}
 #page-parking.pk-editing .pk-wrap{height:calc(100dvh - 430px - var(--safe-b));min-height:300px}
 .pk-wrap svg{position:absolute;inset:0;width:100%;height:100%;display:block}
 .pk-spot rect{fill:rgba(52,210,123,.42);stroke:#34d27b;stroke-width:1.5;vector-effect:non-scaling-stroke}

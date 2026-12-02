@@ -23,6 +23,8 @@ const pkMap = () => pkEdit ? pkEdit.draft : pk.map;
 const isOcc = s => !!pk.occ[s]?.occ;
 const rid = () => Math.random().toString(36).slice(2, 8);
 const ZONES = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+// Solo la postazione Parcheggio crea e modifica i posti; Ingresso e Cassa possono solo segnarli liberi/occupati
+const pkPuoModificare = () => settings.role === 'parcheggio';
 
 /* ─── DATI ─── */
 async function pkLoad() {
@@ -96,15 +98,43 @@ async function pkToggle(s) {
 }
 
 /* ─── DISEGNO ─── */
+/* Il riquadro si adatta all'immagine: larghezza piena (o altezza massima disponibile)
+   con le stesse proporzioni della foto, così non resta spazio vuoto intorno. */
+let pkMin = 1;
+function pkSize() {
+  const m = pkMap(), wrap = $('#pkWrap');
+  if (!wrap) return;
+  if (!m || !m.w || !m.h) { wrap.style.width = ''; wrap.style.height = ''; return; }
+  const maxW = wrap.parentElement.clientWidth || 360;
+  const top = wrap.getBoundingClientRect().top;
+  const sotto = (pkEdit ? 150 : 24) + (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--tabbar')) || 64);
+  const maxH = Math.max(260, window.innerHeight - Math.max(top, 0) - sotto);
+  let W = maxW, H = W * m.h / m.w;
+  if (H > maxH) { H = maxH; W = H * m.w / m.h; }
+  wrap.style.width = Math.round(W) + 'px';
+  wrap.style.height = Math.round(H) + 'px';
+}
 function pkFit() {
   const m = pkMap(), wrap = $('#pkWrap');
   if (!m || !wrap) return;
+  pkSize();
   const W = wrap.clientWidth || 360, H = wrap.clientHeight || 400;
-  const s = Math.min(W / m.w, H / m.h) * 0.98;
-  pkView = { s, tx: (W - m.w * s) / 2, ty: (H - m.h * s) / 2 };
+  pkMin = Math.min(W / m.w, H / m.h);
+  pkView = { s: pkMin, tx: (W - m.w * pkMin) / 2, ty: (H - m.h * pkMin) / 2 };
   pkApplyView();
 }
-function pkApplyView() { $('#pkView')?.setAttribute('transform', `translate(${pkView.tx} ${pkView.ty}) scale(${pkView.s})`); }
+/* l'immagine resta ferma dentro il riquadro: niente zoom più piccolo di "tutta l'immagine"
+   e quando sei zoomato non puoi trascinarla fuori (niente bordi neri) */
+function pkClamp() {
+  const m = pkMap(), wrap = $('#pkWrap');
+  if (!m || !wrap) return;
+  const W = wrap.clientWidth, H = wrap.clientHeight;
+  pkView.s = Math.max(pkMin, Math.min(pkMin * 12, pkView.s));
+  const iw = m.w * pkView.s, ih = m.h * pkView.s;
+  pkView.tx = iw <= W ? (W - iw) / 2 : Math.min(0, Math.max(W - iw, pkView.tx));
+  pkView.ty = ih <= H ? (H - ih) / 2 : Math.min(0, Math.max(H - ih, pkView.ty));
+}
+function pkApplyView() { pkClamp(); $('#pkView')?.setAttribute('transform', `translate(${pkView.tx} ${pkView.ty}) scale(${pkView.s})`); }
 
 function spotSVG(p, sel) {
   const occ = isOcc(p.id);
@@ -130,6 +160,9 @@ function pkRender() {
   pkPaint();
   pkRenderEditBar();
   $('#pkEditBtn').textContent = pkEdit ? '💾 Salva' : '✏️ Modifica';
+  $('#pkEditBtn').hidden = !pkPuoModificare() && !pkEdit;
+  $('#pkMapsBtn').hidden = !pkPuoModificare();
+  const vuota = $('#pkEmpty span'); if (vuota) vuota.textContent = pkPuoModificare() ? 'Tocca 🗺️ per creare la mappa del piazzale' : 'La mappa la prepara chi ha la postazione Parcheggio';
   $('#page-parking').classList.toggle('pk-editing', !!pkEdit);
 }
 
@@ -170,7 +203,7 @@ function pkCounts() {
   const toMap = (cx, cy) => { const r = wrap.getBoundingClientRect(); return { x: (cx - r.left - pkView.tx) / pkView.s, y: (cy - r.top - pkView.ty) / pkView.s }; };
   const zoomAt = (cx, cy, f) => {
     const r = wrap.getBoundingClientRect(), px = cx - r.left, py = cy - r.top;
-    const s2 = Math.max(0.05, Math.min(20, pkView.s * f));
+    const s2 = Math.max(pkMin, Math.min(pkMin * 12, pkView.s * f));
     pkView.tx = px - (px - pkView.tx) * (s2 / pkView.s);
     pkView.ty = py - (py - pkView.ty) * (s2 / pkView.s);
     pkView.s = s2; pkApplyView();
@@ -199,7 +232,7 @@ function pkCounts() {
     if (start && ptrs.size === 1) {
       const dx = e.clientX - start.x, dy = e.clientY - start.y;
       if (Math.hypot(dx, dy) > 8) moved = true;
-      if (moved) { pkView.tx = start.tx + dx; pkView.ty = start.ty + dy; pkApplyView(); }
+      if (moved && pkView.s > pkMin * 1.001) { pkView.tx = start.tx + dx; pkView.ty = start.ty + dy; pkApplyView(); }   // si sposta solo se sei zoomato
     }
   });
   const end = e => {
@@ -486,11 +519,15 @@ $('#pkEditBar').addEventListener('click', async e => {
 });
 $('#pkEditBtn').addEventListener('click', () => {
   if (pkEdit) return PK_EDIT.salva();
+  if (!pkPuoModificare()) return toast('Solo la postazione Parcheggio può modificare i posti', 'warn');
   if (!pk.map) return pkMapsMenu();
   pkEdit = { draft: JSON.parse(JSON.stringify(pk.map)), mode: null, pts: [], sel: null };
-  pkRender();
+  pkRender(); pkFit();
 });
-$('#pkMapsBtn').addEventListener('click', () => pkMapsMenu());
+$('#pkMapsBtn').addEventListener('click', () => {
+  if (!pkPuoModificare()) return toast('Solo la postazione Parcheggio può gestire le mappe', 'warn');
+  pkMapsMenu();
+});
 
 /* sfondo: screenshot satellitare, compresso per restare leggero */
 $('#pkFile').addEventListener('change', async e => {
