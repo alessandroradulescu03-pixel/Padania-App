@@ -148,7 +148,7 @@ function renderCassa() {
     rows = (list ? list.rows : []).filter(r => matches(r, q, tokens)).slice(0, 40);
   } else rows = cassaTab === 'paid' ? d.paidRows : d.queue;
   const ul = $('#cList');
-  if (!list) ul.innerHTML = `<li class="empty"><b>📋</b>Nessuna lista: scaricala da Strumenti</li>`;
+  if (!list) ul.innerHTML = `<li class="empty"><b>📋</b>Sto scaricando la lista dei selezionati dal sito…<br><button class="btn btn-dark" data-action="loadOnline" style="margin-top:12px">🌐 Scarica selezionati</button></li>`;
   else if (!rows.length) ul.innerHTML = `<li class="empty"><b>${q ? '🔍' : cassaTab === 'paid' ? '💤' : '🎉'}</b>${q ? `Nessuno trovato per “${esc(cassaQ)}”` : cassaTab === 'paid' ? 'Ancora nessun pagamento' : 'Nessuno in coda'}</li>`;
   else ul.innerHTML = rows.map(r => cassaRowHTML(r, d)).join('');
 }

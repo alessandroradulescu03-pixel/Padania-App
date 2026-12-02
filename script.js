@@ -23,7 +23,7 @@ const DEFAULT_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbweHwQuH_P4c
 const K_LIST = 'pt4_list', K_RECS = 'pt4_recs', K_QUEUE = 'pt4_queue', K_SET = 'pt4_settings', K_KEY = 'pt4_key';
 /* Versione dell'app: AUMENTALA a ogni modifica, così i telefoni si accorgono dell'aggiornamento
    (e cambia anche i ?v=… in index.html: obbliga i telefoni a riscaricare i file) */
-const APP_VERSION = '6.7';
+const APP_VERSION = '6.9';
 const PAGE = 60;
 const SYNC_EVERY = 2500;          // ogni 2,5 s chiede "è cambiato qualcosa?" (risposta leggerissima)
 
@@ -478,6 +478,7 @@ async function loadOnline(silent) {
       return;
     }
     const n = setList(res.name, 'online', res.headers, res.rows, silent);
+    window.cassaRefresh?.();
     if (!silent) toast(`🌐 ${n} selezionati scaricati dal sito`);
     else if (n !== before) toast(n > before ? `🌐 ${n - before} nuovi selezionati` : `🌐 Lista aggiornata: ${n} selezionati`);
   } catch (err) {
@@ -486,6 +487,14 @@ async function loadOnline(silent) {
     else if (list) list.loadedAt = Date.now();   // riprova tra 5 minuti
   }
 }
+// appena il telefono è collegato: se non ha ancora la lista, scarica da solo i selezionati
+// (serve a TUTTE le postazioni: la cassa costruisce la coda da questa lista)
+// e se la lista viene dal sito la riscarica comunque: così tutti i telefoni hanno la stessa lista,
+// nello stesso formato, e un ingresso fatto su un telefono si vede su tutti gli altri
+window.listaAuto = () => {
+  if (!window.sbListaSelezionati) return;
+  if (!list || !list.rows.length || list.source === 'online') loadOnline(true);
+};
 // cambi nell'admin (selezionato / scartato / nuova iscrizione): riscarica la lista dopo 2 secondi
 let listaSoon;
 window.listaCambiata = () => {
