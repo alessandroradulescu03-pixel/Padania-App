@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=6.5">
+<link rel="stylesheet" href="style.css?v=6.7">
 <link rel="stylesheet" href="natale.css">
 <script src="natale.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
@@ -326,7 +326,7 @@
       <h4>🚀 Prima dell'evento</h4>
       <ol>
         <li><b>Installa l'app</b>: apri il link dal telefono e fai <i>Condividi → Aggiungi a Home</i>.</li>
-        <li><b>Accedi</b> con la password dello staff e scrivi <b>il tuo nome</b>: viene firmato su ogni ingresso che registri.</li>
+        <li><b>Accedi</b> con la password dello staff, scrivi <b>il tuo nome</b> (viene firmato su ogni ingresso) e scegli la <b>postazione</b>: 🚪 Ingresso, 💰 Cassa o 🅿️ Parcheggio. La cambi in <i>Strumenti → Telefono</i>.</li>
         <li>In <i>Lista</i> premi <b>Scarica selezionati dal sito</b>: arrivano le persone che nell'admin hai messo tra i <b>Selezionati</b>. Poi la lista si aggiorna da sola.</li>
         <li>Fallo su <b>ogni telefono dello staff</b>, con internet e l'app aggiornata. I telefoni restano sincronizzati da soli.</li>
       </ol>
@@ -339,15 +339,30 @@
         <li><b>＋</b> aggiunge chi non è in lista: compare come “Aggiunto all'ingresso” su tutti i telefoni.</li>
         <li>Su chi è dentro, ✓ permette di segnare l'<b>uscita</b> o annullare l'ingresso; ↩ lo fa rientrare.</li>
       </ul>
+      <h4>🅿️ Parcheggio</h4>
+      <ul>
+        <li>I rettangoli sono i posti: <span class="g-ok">verde</span> = libero, <span class="g-bad">rosso</span> = occupato. <b>Un tocco</b> li cambia e tutti i telefoni lo vedono subito. Lo possono fare tutte le postazioni.</li>
+        <li>Pizzica (o usa ＋ / －) per <b>zoomare sulla mappa</b>; da zoomato trascini per spostarti. ⤢ torna alla mappa intera.</li>
+        <li>Sopra la mappa vedi i posti liberi e occupati, anche zona per zona.</li>
+        <li>Solo la postazione <b>🅿️ Parcheggio</b> vede ✏️ <b>Modifica</b> e 🗺️ <b>Mappe</b>: carica lo screenshot del piazzale e disegna le file di posti. Le altre postazioni possono solo segnarli liberi o occupati.</li>
+      </ul>
       <h4>📶 Collegamento</h4>
       <ul>
         <li>In alto <span class="g-ok">⚡ Live</span> = tutti i telefoni vedono gli stessi ingressi in tempo reale.</li>
         <li><b>Senza campo l'app funziona lo stesso</b>: salva sul telefono e invia appena torna internet.</li>
+        <li>Lo stato del collegamento lo trovi anche in <i>Strumenti → Lista</i>.</li>
+      </ul>
+      <h4>🔄 Aggiornare l'app</h4>
+      <ul>
+        <li>Quando esce una versione nuova compare in alto il banner <b>“✨ Nuova versione disponibile”</b>, in qualsiasi postazione: toccalo e l'app si aggiorna.</li>
+        <li>Puoi farlo anche da <i>Strumenti → Avanzate → Aggiorna app</i>. Lista, check-in e accesso restano.</li>
+        <li>Aggiorna tutti i telefoni <b>prima</b> dell'evento, con una buona connessione.</li>
       </ul>
       <h4>💡 Consigli</h4>
       <ul>
         <li>Prova prima con 2 telefoni: un ingresso su uno deve comparire sull'altro.</li>
         <li>Tieni il telefono in carica: scanner e schermo acceso consumano.</li>
+        <li>Chi sta in cassa trova listino e chiusura in <i>Strumenti → Cassa</i>.</li>
         <li>A fine serata: <i>Evento → Esporta Excel</i> e <i>Riepilogo PDF</i>.</li>
         <li>Su iPhone, per non far chiedere ogni volta la fotocamera: <i>Impostazioni → App → Safari → Fotocamera → Consenti</i>.</li>
       </ul>
@@ -396,9 +411,9 @@
 <div id="toast" role="status"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js" defer></script>
-<script src="script.js?v=6.5" defer></script>
-<script src="sb.js?v=6.5" defer></script>
-<script src="cassa.js?v=6.5" defer></script>
-<script src="parcheggio.js?v=6.5" defer></script>
+<script src="script.js?v=6.7" defer></script>
+<script src="sb.js?v=6.7" defer></script>
+<script src="cassa.js?v=6.7" defer></script>
+<script src="parcheggio.js?v=6.7" defer></script>
 </body>
 </html>

@@ -528,3 +528,5 @@ input,textarea,select{font-size:max(16px,1em)}
 .tools-sec[hidden]{display:none}
 .tools-sec{animation:fade .2s}
 .sec-intro{color:var(--muted);font-size:13.5px;margin:0 2px 12px}
+
+.tools-tabs button[hidden],.tools-sec .menu[hidden],.tools-sec .menu-item[hidden],.tools-sec .group-label[hidden]{display:none!important}

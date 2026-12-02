@@ -23,7 +23,7 @@ const DEFAULT_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbweHwQuH_P4c
 const K_LIST = 'pt4_list', K_RECS = 'pt4_recs', K_QUEUE = 'pt4_queue', K_SET = 'pt4_settings', K_KEY = 'pt4_key';
 /* Versione dell'app: AUMENTALA a ogni modifica, così i telefoni si accorgono dell'aggiornamento
    (e cambia anche i ?v=… in index.html: obbliga i telefoni a riscaricare i file) */
-const APP_VERSION = '6.5';
+const APP_VERSION = '6.7';
 const PAGE = 60;
 const SYNC_EVERY = 2500;          // ogni 2,5 s chiede "è cambiato qualcosa?" (risposta leggerissima)
 
@@ -380,6 +380,7 @@ function applyRole() {
   if (tab) tab.innerHTML = r === 'cassa' ? '<span>€</span>Cassa' : '<span>✓</span>Check-in';
   if (typeof curPage !== 'undefined' && curPage === 'checkin') showPage('checkin');
   if (typeof pkRender === 'function') pkRender();   // Modifica mappa: solo per la postazione Parcheggio
+  if (typeof applyToolsRole === 'function' && $('#toolsTabs')) applyToolsRole();   // Strumenti: la cassa vede solo le sue sezioni
 }
 function setRole(r) {
   settings.role = r; saveSettings(); applyRole();
@@ -1512,13 +1513,33 @@ function applySettings() {
   $('#capSet').textContent = settings.capacity ? `${settings.capacity} persone · avviso dal 75%` : 'Non impostata';
 }
 /* ─── STRUMENTI A SEZIONI: Lista · Evento · Cassa · Telefono · Avanzate ─── */
+// sezioni di Strumenti che vede ogni postazione (se non c'è, le vede tutte)
+const TOOLS_RUOLO = { cassa: ['cassa', 'telefono', 'avanzate'] };
+const toolsVisibili = () => TOOLS_RUOLO[settings.role] || ['lista', 'evento', 'cassa', 'telefono', 'avanzate'];
+function applyToolsRole() {
+  const ok = toolsVisibili(), cassa = settings.role === 'cassa';
+  $$('#toolsTabs [data-sec]').forEach(b => { b.hidden = !ok.includes(b.dataset.sec); });
+  $('#toolsTabs').style.gridTemplateColumns = `repeat(${ok.length},1fr)`;
+  // la cassa in Avanzate vede solo "Aggiorna app"
+  const av = $('.tools-sec[data-sec="avanzate"]');
+  if (av) {
+    $$('.menu-item', av).forEach(x => { x.hidden = cassa && x.dataset.action !== 'forceUpdate'; });
+    $$('.group-label', av).forEach(x => { x.hidden = cassa; });
+    $$('.menu', av).forEach(m => { m.hidden = ![...m.children].some(c => !c.hidden); });
+    const intro = $('.sec-intro', av); if (intro) intro.textContent = cassa ? 'Aggiorna l\'app quando esce una versione nuova.' : 'Da usare raramente.';
+  }
+  const cur = $('#toolsTabs .on')?.dataset.sec;
+  if (!ok.includes(cur)) toolsSection(ok[0]);
+}
 function toolsSection(sec) {
+  if (!toolsVisibili().includes(sec)) sec = toolsVisibili()[0];
   $$('#toolsTabs [data-sec]').forEach(b => b.classList.toggle('on', b.dataset.sec === sec));
   $$('.tools-sec').forEach(x => { x.hidden = x.dataset.sec !== sec; });
   try { localStorage.setItem('pt4_toolsSec', sec); } catch {}
 }
 $('#toolsTabs').addEventListener('click', e => { const b = e.target.closest('[data-sec]'); if (b) toolsSection(b.dataset.sec); });
 toolsSection((() => { try { return localStorage.getItem('pt4_toolsSec') || 'lista'; } catch { return 'lista'; } })());
+applyToolsRole();
 
 $('#wakeToggle').addEventListener('change', e => { settings.wake = e.target.checked; saveSettings(); settings.wake ? requestWake() : releaseWake(); });
 $('#soundToggle').addEventListener('change', e => { settings.sound = e.target.checked; saveSettings(); if (settings.sound) feedback('ok'); });
