@@ -23,7 +23,7 @@ window.sbErrore = () => sbErr;
 function applyRemote(k, r) {
   if (!r || typeof r !== 'object') return false;
   const loc = recs[k];
-  if (queue[k] || sbQueue[k]) {                       // ho modifiche mie non ancora inviate
+  if (sbQueue[k]) {                                   // ho modifiche mie non ancora inviate a Supabase
     if (loc && (r.pu || 0) > (loc.pu || 0)) { recs[k] = mergePay(loc, r); return true; }
     return false;
   }

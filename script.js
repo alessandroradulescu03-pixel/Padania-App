@@ -23,7 +23,7 @@ const DEFAULT_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbweHwQuH_P4c
 const K_LIST = 'pt4_list', K_RECS = 'pt4_recs', K_QUEUE = 'pt4_queue', K_SET = 'pt4_settings', K_KEY = 'pt4_key';
 /* Versione dell'app: AUMENTALA a ogni modifica, così i telefoni si accorgono dell'aggiornamento
    (e cambia anche i ?v=… in index.html: obbliga i telefoni a riscaricare i file) */
-const APP_VERSION = '7.1';
+const APP_VERSION = '7.2';
 const PAGE = 60;
 const SYNC_EVERY = 2500;          // ogni 2,5 s chiede "è cambiato qualcosa?" (risposta leggerissima)
 
@@ -1634,7 +1634,8 @@ if (!settings.url) settings.url = DEFAULT_SCRIPT_URL;
 settings.sync = false;   // il Foglio Google non si usa più: i telefoni si sincronizzano con Supabase
 list = load(K_LIST, null);
 recs = load(K_RECS, {});
-queue = load(K_QUEUE, {});
+queue = {};                 // la vecchia coda del Foglio Google non serve più (si sincronizza con Supabase):
+try { localStorage.removeItem(K_QUEUE); } catch {}   // svuotarla evita che blocchi gli aggiornamenti degli altri telefoni
 if (list) { mergeAdded(); prepare(); }
 applySettings();
 renderBioSetting();
