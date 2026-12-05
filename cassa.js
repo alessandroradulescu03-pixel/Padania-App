@@ -568,9 +568,17 @@ async function editNumeroRicevute() {
   const res = await modal({
     title: '🔢 Numero ricevute',
     text: `Ultima emessa: N. ${data.ultimo_usato ? numRic(data.ultimo_usato) : '—'} · La prossima sarà N. ${numRic(data.prossimo)}. Il numero è uguale per tutte le casse.`,
-    body: `<label class="field"><span>Prossimo numero di ricevuta</span><input id="rnN" type="number" inputmode="numeric" min="1" step="1" value="${data.prossimo}"></label>`,
-    ok: 'Salva', focus: '#rnN'
+    body: `<label class="field"><span>Prossimo numero di ricevuta</span><input id="rnN" type="number" inputmode="numeric" min="1" step="1" value="${data.prossimo}"></label>
+      <button type="button" class="btn btn-ghost rn-reset" id="rnReset">↺ Riavvia la numerazione da ${numRic(1)}</button>`,
+    ok: 'Salva', focus: '#rnN',
+    onBody: b => b.querySelector('#rnReset').addEventListener('click', () => closeModal('reset'))
   });
+  if (res.value === 'reset') {
+    if (data.prossimo === 1) return toast(`La numerazione parte già da N. ${numRic(1)}`);
+    const c = await modal({ title: '↺ Riavviare la numerazione?', text: `La prossima ricevuta sarà N. ${numRic(1)}, per tutte le casse.${data.ultimo_usato ? ` Le ricevute già emesse (fino alla N. ${numRic(data.ultimo_usato)}) restano, ma i numeri si ripeteranno: fallo solo per un evento nuovo.` : ''}`, ok: 'Sì, riparti da 1', danger: true, cancel: 'Indietro' });
+    if (!c.ok) return;
+    return salvaNumeroRicevute(1);
+  }
   if (!res.ok) return;
   const n = parseInt($('#rnN').value, 10);
   if (!(n >= 1)) return toast('Scrivi un numero valido (da 1 in su)', 'err');
@@ -579,10 +587,22 @@ async function editNumeroRicevute() {
     const c = await modal({ title: '⚠️ Numero già usato', text: `La ricevuta N. ${numRic(data.ultimo_usato)} è già stata emessa: ripartendo da ${numRic(n)} ci saranno ricevute con lo stesso numero. Continuare?`, ok: 'Sì, riparti da qui', danger: true });
     if (!c.ok) return;
   }
+  return salvaNumeroRicevute(n);
+}
+async function salvaNumeroRicevute(n) {
   const r = await sb.rpc('imposta_numero_ricevute', { p_prossimo: n });
   if (r.error) return toast('Numero non salvato: ' + r.error.message, 'err');
   toast(`✓ La prossima ricevuta sarà N. ${numRic(n)}`);
+  mostraNumeroRicevute(n);
+}
+function mostraNumeroRicevute(n) {
   const t = $('#rnTxt'); if (t) t.textContent = `La prossima sarà N. ${numRic(n)}`;
+  const f = $('#rnFoot'); if (f) f.textContent = `· prossima N. ${numRic(n)}`;
+}
+/* mostra il prossimo numero anche sul pulsante della pagina Cassa */
+async function aggiornaNumeroRicevute() {
+  if (!window.sbLive?.() || typeof sb === 'undefined' || !sb) return;
+  try { const { data } = await sb.rpc('numero_ricevute'); if (data?.prossimo) mostraNumeroRicevute(data.prossimo); } catch {}
 }
 
 Object.assign(ACTIONS, {
@@ -593,6 +613,7 @@ Object.assign(ACTIONS, {
 });
 
 /* avvio */
-setTimeout(() => { loadCassaCfg(); processJobs(); loadShop(); }, 1500);
+setTimeout(() => { loadCassaCfg(); processJobs(); loadShop(); aggiornaNumeroRicevute(); }, 1500);
+setInterval(aggiornaNumeroRicevute, 2 * 60000);
 setInterval(loadShop, 30 * 60000);
 setInterval(loadCassaCfg, 5 * 60000);

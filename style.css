@@ -424,6 +424,9 @@ input,textarea,select{font-size:max(16px,1em)}
 .tag.warn-t{color:var(--wait);background:var(--wait-bg);border-color:transparent}
 .tag.bad-t{color:var(--bad);background:rgba(255,90,82,.12);border-color:transparent}
 .cassa-foot{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:6px 0 18px}
+.cassa-foot .cassa-num{grid-column:1/-1}
+.cassa-num small{opacity:.7;font-weight:400;margin-left:4px}
+.rn-reset{width:100%;margin-top:10px}
 /* finestra incasso */
 .pay-sub{font-size:13px;color:var(--muted);margin:8px 0 4px}
 .pay-items{display:flex;flex-direction:column;gap:6px;margin:12px 0}
