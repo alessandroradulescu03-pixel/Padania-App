@@ -176,7 +176,7 @@ async function sbPronto(rifaiLogin) {
 }
 window.sbListaSelezionati = async () => {
   const leggi = () => sb.from('iscrizioni')
-    .select('codice,nome,cognome,telefono,stato,veicoli,club,note_admin,evento,created_at')
+    .select('codice,nome,cognome,email,telefono,stato,veicoli,club,note_admin,evento,created_at')
     .eq('stato', 'Selezionato').order('created_at', { ascending: false });
   await sbPronto();
   let { data, error } = await leggi();
@@ -193,7 +193,7 @@ window.sbListaSelezionati = async () => {
   // UNA RIGA PER OGNI PILOTA (= un'auto): ognuno ha il suo QR (Codice) e lo stesso Gruppo.
   // "Con" è vuoto per chi si è iscritto e contiene il suo nome per le persone che porta.
   const auto = r => Array.isArray(r.veicoli) && r.veicoli.length ? r.veicoli : [{}];
-  const headers = ['Codice', 'Gruppo', 'Nome', 'Cognome', 'Telefono', 'Stato', 'Veicolo', 'Targa', 'Con', 'Club', 'Note'];
+  const headers = ['Codice', 'Gruppo', 'Nome', 'Cognome', 'Telefono', 'Stato', 'Veicolo', 'Targa', 'Con', 'Club', 'Note', 'Email'];
   const out = [];
   rows.forEach(r => {
     const v = auto(r);
@@ -208,7 +208,8 @@ window.sbListaSelezionati = async () => {
         r.codice ? r.codice + '-' + (i + 1) : '', r.codice || '',
         p.nome || '', p.cognome || '', p.telefono || '', r.stato || '',
         [x.marca, x.modello].filter(Boolean).join(' '), String(x.targa || '').toUpperCase(),
-        altro ? nomeIscritto : '', r.club || '', i === mio ? r.note_admin || '' : ''
+        altro ? nomeIscritto : '', r.club || '', i === mio ? r.note_admin || '' : '',
+        i === mio ? r.email || '' : ''   // mail di chi si è iscritto (solo sulla sua riga, sennò l'app vede doppioni): precompila la ricevuta in cassa
       ]);
     });
   });

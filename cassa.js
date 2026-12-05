@@ -67,7 +67,14 @@ const METODO = { c: '💶 Contanti', p: '💳 POS' };
 
 /* colonne utili della lista */
 function colIdx(re) { return list ? list.headers.findIndex(h => re.test(norm(h))) : -1; }
-function emailOf(r) { const i = colIdx(/^e-?mail/); return i >= 0 ? String(r.c[i] || '').trim() : ''; }
+function emailOf(r) {
+  const i = colIdx(/^e-?mail/); if (i < 0) return '';
+  const own = String(r.c[i] || '').trim(); if (own) return own;
+  // pilota portato da un altro: la ricevuta va alla mail di chi ha fatto l'iscrizione (stesso gruppo)
+  const g = gruppoDi(r); if (!g) return '';
+  const capo = list.rows.find(x => gruppoDi(x) === g && String(x.c[i] || '').trim());
+  return capo ? String(capo.c[i]).trim() : '';
+}
 function vehiclesOf(r) {
   const i = colIdx(/^n\.? ?veicoli/);
   const n = i >= 0 ? parseInt(r.c[i], 10) : NaN;
