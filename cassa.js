@@ -139,6 +139,7 @@ function renderCassa() {
   lb.hidden = !d.late.length;
   lb.innerHTML = `😏 <b>${d.late.length} ${d.late.length === 1 ? 'persona entrata' : 'persone entrate'} da più di ${cassaCfg.late} min</b> e non ancora passate in cassa`;
   $('#cSetup').hidden = !!cassaCfg.set;
+  renderFondo();
   $$('#page-cassa [data-cq]').forEach(b => b.classList.toggle('active', b.dataset.cq === cassaTab));
 
   let rows;
@@ -164,6 +165,103 @@ $('#page-cassa').addEventListener('click', e => {
   if (li) { const k = li.dataset.ck; paid(k) ? paidMenu(k) : openPay(k); }
 });
 
+
+/* ─── FONDO CASSA ───
+   Ogni telefono in cassa = un cassetto. Chi è in cassa segna quante banconote/monete ha per taglio;
+   a ogni incasso in contanti l'app aggiunge quelle ricevute, suggerisce il resto migliore con quelle
+   disponibili (risparmiando i tagli che stanno finendo) e le toglie dal cassetto.
+   fondo = { set, ts, n:{cent:qta}, s0:{cent:qta} (inizio giornata), mov:{idPagamento:{i:{},o:{}}} } — solo su questo telefono */
+const K_FONDO = 'pt4_fondo';
+const TAGLI = [10000, 5000, 2000, 1000, 500, 200, 100, 50, 20, 10];   // in centesimi
+let fondo = load(K_FONDO, null) || { set: false, n: {}, s0: {}, mov: {} };
+const saveFondo = () => save(K_FONDO, fondo);
+const fTot = n => TAGLI.reduce((s, d) => s + d * (n[d] || 0), 0);
+const eurC = c => euro(c / 100);
+const tLab = d => d >= 100 ? `${d / 100} €` : `${d} cent`;
+const money = (d, extra = '') => `<span class="money ${d >= 500 ? 'note' : 'coin'} m${d} ${extra}">${d >= 100 ? d / 100 : d}<small>${d >= 100 ? '€' : 'c'}</small></span>`;
+const addN = (a, b, sign = 1) => { const r = { ...a }; TAGLI.forEach(d => { if (b[d]) r[d] = (r[d] || 0) + sign * b[d]; if (!r[d]) delete r[d]; }); return r; };
+/* scompone un importo nei tagli più grandi (quando non si sa con cosa ha pagato) */
+function greedy(c) { const r = {}; TAGLI.forEach(d => { const k = Math.floor((c + 1e-6) / d); if (k) { r[d] = k; c -= k * d; } }); return r; }
+/* resto ottimale con i tagli disponibili: pochi pezzi, ma evita i tagli quasi finiti */
+function bestChange(cents, avail) {
+  const U = 10, T = Math.round(cents / U);
+  if (T <= 0) return { pieces: {}, short: 0 };
+  const cost = new Float64Array(T + 1).fill(Infinity), from = new Int32Array(T + 1).fill(-1), via = new Int32Array(T + 1);
+  cost[0] = 0;
+  const items = [];   // scomposizione binaria delle quantità: [taglio, quanti pezzi, costo]
+  TAGLI.forEach(d => {
+    let q = Math.min(avail[d] || 0, Math.floor(T * U / d));
+    const pc = 1 + 5 / ((avail[d] || 0) + 1);
+    for (let k = 1; q > 0; k *= 2) { const t = Math.min(k, q); items.push([d, t, pc * t]); q -= t; }
+  });
+  const choice = [];  // per ricostruire: per ogni item, quali stati l'hanno usato
+  items.forEach(([d, t, c], ii) => {
+    const w = d * t / U, used = new Uint8Array(T + 1);
+    for (let v = T; v >= w; v--) if (cost[v - w] + c < cost[v]) { cost[v] = cost[v - w] + c; used[v] = 1; }
+    choice.push(used);
+  });
+  let v = T; while (v > 0 && cost[v] === Infinity) v--;
+  const pieces = {}; let cur = v;
+  for (let ii = items.length - 1; ii >= 0 && cur > 0; ii--) if (choice[ii][cur]) { const [d, t] = items[ii]; pieces[d] = (pieces[d] || 0) + t; cur -= d * t / U; }
+  return { pieces, short: (T - v) * U };
+}
+function fondoLow() {
+  if (!fondo.set) return [];
+  return TAGLI.filter(d => d <= 2000 && (fondo.s0[d] || 0) > 0 && (fondo.n[d] || 0) <= Math.max(2, Math.floor((fondo.s0[d] || 0) * .2)));
+}
+function renderFondo() {
+  const el = $('#cFondo'); if (!el) return;
+  el.classList.toggle('todo', !fondo.set);
+  if (!fondo.set) { el.innerHTML = `<div class="fb-top"><span>💶 <b>Imposta il fondo cassa</b></span><b>›</b></div><small>Segna banconote e monete nel cassetto: ti suggerisco io il resto da dare</small>`; return; }
+  const low = fondoLow();
+  const show = TAGLI.filter(d => (fondo.n[d] || 0) > 0 || (fondo.s0[d] || 0) > 0);
+  el.innerHTML = `<div class="fb-top"><span>💶 Fondo cassa</span><b>${eurC(fTot(fondo.n))}</b></div>
+    <div class="fb-row">${show.map(d => `<span class="fb-it${low.includes(d) ? ' low' : ''}">${money(d, 'sm')}<i>${fondo.n[d] || 0}</i></span>`).join('')}</div>
+    ${low.length ? `<div class="fb-warn">⚠️ Stanno finendo: <b>${low.map(tLab).join(', ')}</b>. Cambiale quando c'è calma.</div>` : ''}`;
+}
+async function editFondo() {
+  const n = { ...fondo.n };
+  let nuovo = !fondo.set;
+  const rows = () => TAGLI.map(d => `<div class="fd-row" data-d="${d}">${money(d)}
+      <div class="step"><button type="button" data-fs="-1" aria-label="Meno">−</button><input class="fd-n" type="number" inputmode="numeric" min="0" value="${n[d] || 0}"><button type="button" data-fs="1" aria-label="Più">+</button></div>
+      <b class="fd-sub">${eurC((n[d] || 0) * d)}</b></div>`).join('');
+  const res = await modal({
+    title: '💶 Fondo cassa',
+    text: 'Conta banconote e monete nel cassetto. Vale per questo telefono: a ogni pagamento in contanti si aggiorna da solo.',
+    body: `<div class="fd-tot"><span>Totale nel cassetto</span><b id="fdTot">${eurC(fTot(n))}</b></div>
+      <div class="fd" id="fd">${rows()}</div>
+      ${fondo.set ? `<label class="pay-print"><input type="checkbox" id="fdNew"> È il fondo di <b>inizio giornata</b> (riparte il conteggio)</label>` : ''}`,
+    ok: 'Salva fondo',
+    onBody: b => {
+      const upd = row => { const d = +row.dataset.d; $('.fd-sub', row).textContent = eurC((n[d] || 0) * d); $('#fdTot').textContent = eurC(fTot(n)); };
+      b.addEventListener('click', e => {
+        const s = e.target.closest('[data-fs]'); if (!s) return;
+        const row = s.closest('[data-d]'), d = +row.dataset.d;
+        n[d] = Math.max(0, (n[d] || 0) + +s.dataset.fs); $('.fd-n', row).value = n[d]; upd(row);
+      });
+      b.addEventListener('input', e => {
+        if (!e.target.classList.contains('fd-n')) return;
+        const row = e.target.closest('[data-d]'); n[+row.dataset.d] = Math.max(0, parseInt(e.target.value, 10) || 0); upd(row);
+      });
+      b.addEventListener('focusin', e => { if (e.target.classList.contains('fd-n')) e.target.select(); });
+    }
+  });
+  if (!res.ok) return;
+  if (fondo.set && $('#fdNew')?.checked) nuovo = true;
+  TAGLI.forEach(d => { if (!n[d]) delete n[d]; });
+  if (nuovo) fondo = { set: true, ts: Date.now(), n, s0: { ...n }, mov: {} };
+  else fondo.n = n;
+  saveFondo(); renderFondo();
+  toast(`💶 Fondo cassa: ${eurC(fTot(n))}`);
+}
+/* annullo un incasso: rimetto il cassetto com'era */
+function fondoRevert(id) {
+  const m = fondo.mov?.[id]; if (!m) return;
+  fondo.n = addN(addN(fondo.n, m.i, -1), m.o, 1);
+  TAGLI.forEach(d => { if ((fondo.n[d] || 0) < 0) fondo.n[d] = 0; });
+  delete fondo.mov[id]; saveFondo(); renderFondo();
+}
+
 /* ─── INCASSO ─── */
 function dueFor(r) {
   return cassaCfg.items.filter(i => i.base).reduce((s, i) => s + i.price * vehiclesOf(r), 0);
@@ -177,6 +275,8 @@ async function openPay(k) {
   const email = emailOf(r);
   const inTs = lastInTs(k);
   let method = '';
+  let cin = {};            // banconote ricevute (toccate)
+  let resto = null;        // resto suggerito { pieces, short }
   const total = () => items.reduce((s, i) => s + i.price * i.qty, 0) + merch.reduce((s, m) => s + m.prezzo * m.qty, 0);
   const prodOpts = shopCat.map((p, n) => `<option value="${n}">${esc(p.nome)} · ${euro(p.prezzo)}</option>`).join('');
   const linesHTML = () => merch.length
@@ -207,8 +307,11 @@ async function openPay(k) {
       <button type="button" data-m="p">💳 POS</button>
     </div>
     <div class="pay-cash" id="payCash" hidden>
+      <div class="cin-h"><span>Cosa ti dà il cliente? <small>tocca le banconote</small></span><button type="button" id="cinClr">↺ Azzera</button></div>
+      <div class="cin">${TAGLI.filter(d => d >= 50).map(d => `<button type="button" data-cin="${d}">${money(d)}<i class="cin-q" hidden></i></button>`).join('')}</div>
       <label class="field"><span>Ricevuti dal cliente</span><input id="payGiven" type="number" inputmode="decimal" min="0" step="0.5" placeholder="Es. 50"></label>
       <div class="pay-change">Resto <b id="payChange">—</b></div>
+      <div class="cout" id="cOut" hidden></div>
     </div>
     <label class="field"><span>Email per la ricevuta</span><input id="payMail" type="email" inputmode="email" value="${esc(email)}" placeholder="nome@email.it" autocomplete="off"></label>
     <label class="pay-print"><input type="checkbox" id="payPrint"> 🖨️ Stampa anche la ricevuta</label>
@@ -222,6 +325,22 @@ async function openPay(k) {
         const g = parseFloat(String($('#payGiven').value).replace(',', '.'));
         $('#payChange').textContent = g >= 0 && $('#payGiven').value !== '' ? (g >= t ? euro(g - t) : `mancano ${euro(t - g)}`) : '—';
         $('#payChange').classList.toggle('neg', g < t);
+        const cout = $('#cOut'), chg = Math.round((g - t) * 100);
+        resto = null;
+        if (method === 'c' && $('#payGiven').value !== '' && chg >= 0) {
+          cout.hidden = false;
+          if (chg === 0) cout.innerHTML = '<div class="cout-ok">✓ Importo giusto, niente resto</div>';
+          else {
+            const ric = fTot(cin) === Math.round(g * 100) ? cin : greedy(Math.round(g * 100));
+            const avail = fondo.set ? addN(fondo.n, ric) : Object.fromEntries(TAGLI.map(d => [d, 999]));
+            resto = bestChange(chg, avail);
+            const lst = TAGLI.filter(d => resto.pieces[d]).map(d => `<span class="cout-it"><em>${resto.pieces[d]} ×</em>${money(d)}</span>`).join('');
+            cout.innerHTML = `<div class="cout-h">Dai di resto</div><div class="cout-l">${lst || '—'}</div>`
+              + (resto.short ? `<div class="cout-warn">⚠️ Nel cassetto non ci sono i tagli per dare tutto il resto: mancano <b>${eurC(resto.short)}</b>. Chiedi spiccioli al cliente o cambia le banconote.</div>` : '')
+              + (fondo.set ? '' : '<div class="cout-tip">Imposta il <b>fondo cassa</b> per avere il resto calcolato sulle banconote che hai davvero.</div>');
+          }
+        } else cout.hidden = true;
+        $$('[data-cin]', b).forEach(x => { const q = cin[x.dataset.cin] || 0, i = $('.cin-q', x); i.hidden = !q; i.textContent = '×' + q; x.classList.toggle('on', !!q); });
         const m = $('#payMail').value.trim();
         const mailBad = !!m && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(m);
         $('#payMail').classList.toggle('bad', mailBad);
@@ -238,6 +357,9 @@ async function openPay(k) {
       };
       $('#mProd').addEventListener('change', prodSel);
       b.addEventListener('click', e => {
+        const ci = e.target.closest('[data-cin]');
+        if (ci) { const d = +ci.dataset.cin; cin[d] = (cin[d] || 0) + 1; $('#payGiven').value = fTot(cin) / 100; try { navigator.vibrate?.(15); } catch {} upd(); return; }
+        if (e.target.closest('#cinClr')) { cin = {}; $('#payGiven').value = ''; upd(); return; }
         const s = e.target.closest('[data-s]');
         if (s) {
           const it = items[+s.closest('[data-i]').dataset.i];
@@ -267,7 +389,7 @@ async function openPay(k) {
           upd();
         }
       });
-      $('#payGiven').addEventListener('input', upd);
+      $('#payGiven').addEventListener('input', () => { cin = {}; upd(); });
       $('#payMail').addEventListener('input', upd);
       upd();
     }
@@ -279,7 +401,16 @@ async function openPay(k) {
     ...items.filter(i => i.qty > 0).map(i => [i.label, i.qty, i.price, i.base ? 1 : 0]),
     ...merch.map(m => [m.nome + (m.taglia ? ` (${m.taglia})` : ''), m.qty, m.prezzo, 0])
   ];
-  doPay(k, { m: method, it, tot: total(), e: mail });
+  const payId = doPay(k, { m: method, it, tot: total(), e: mail });
+  if (method === 'c' && fondo.set) {
+    const t100 = Math.round(total() * 100), gv = $('#payGiven').value;
+    const g100 = gv === '' ? t100 : Math.round(parseFloat(String(gv).replace(',', '.')) * 100);
+    const ric = fTot(cin) === g100 ? cin : greedy(Math.max(g100, t100));
+    const out = g100 > t100 ? (resto || bestChange(g100 - t100, addN(fondo.n, ric))).pieces : {};
+    fondo.n = addN(addN(fondo.n, ric), out, -1);
+    (fondo.mov ||= {})[payId] = { i: ric, o: out };
+    saveFondo();
+  }
   feedback('ok');
   toast(`💰 ${euro(total())} · ${r._name}`, '', 'Annulla', () => undoPay(k));
   renderCassa();
@@ -295,12 +426,14 @@ function doPay(k, data) {
   touch(k, r);
   queueJob(k, r);
   renderCounts();
+  return id;
 }
 /* "Annulla" subito dopo l'incasso: toglie il pagamento SEGNANDO l'orario (pu),
    così nessun altro telefono o il server lo rimette indietro */
 function undoPay(k) {
   const cur = recs[k], p = cur?.p;
   if (!p) return;
+  fondoRevert(p.id);
   const prev = lastAction?.k === k ? lastAction.prev : null;
   const r = base(k), now = Date.now();
   if (prev) { r.t = prev.t || 0; r.o = prev.o || 0; r.l = prev.l || []; r.v = prev.v || ''; }   // se l'incasso aveva segnato l'ingresso, lo toglie
@@ -354,6 +487,7 @@ async function voidPay(k) {
   const ok = await modal({ title: 'Annullare il pagamento?', text: `${name} · ${euro(r.p.tot)} ${METODO[r.p.m]}. Torna in coda e la ricevuta viene segnata come annullata.`, ok: 'Annulla pagamento', danger: true, cancel: 'Indietro' });
   if (!ok.ok) return;
   const p = r.p;
+  fondoRevert(p.id);
   (r.px ||= []).push({ ...p, vd: Date.now(), vb: operator() });
   r.p = null; r.pu = Date.now();
   if (rJobs[p.id] && !rJobs[p.id].sent) { delete rJobs[p.id]; saveJobs(); } else voidOnServer(p);
@@ -471,6 +605,10 @@ async function closeCassa() {
         <div class="stat wait"><span>Ancora in coda</span><b class="sm">${d.queue.length}</b></div>
       </div>
       <div class="d-log"><span>Per cassiere</span><ul class="recent">${Object.entries(byOp).map(([o, v]) => `<li><span>${esc(o)} <small class="by">${v.n} pag.</small></span><time>💶 ${euro(v.c)} · 💳 ${euro(v.p)}</time></li>`).join('') || '<li><span>—</span></li>'}</ul></div>
+      ${fondo.set ? `<div class="d-log"><span>💶 Cassetto di questo telefono</span><ul class="recent">
+        <li><span>Fondo di inizio</span><time>${eurC(fTot(fondo.s0))}</time></li>
+        <li><span>Nel cassetto adesso</span><time>${eurC(fTot(fondo.n))}</time></li>
+        <li><span><b>Da versare</b> (lasciando il fondo)</span><time><b>${eurC(fTot(fondo.n) - fTot(fondo.s0))}</b></time></li></ul></div>` : ''}
       ${voided ? `<div class="d-via">Pagamenti annullati: <b>${voided}</b> (nell'Excel)</div>` : ''}
       <div class="d-actions"><button class="btn btn-chrome" data-d="xls">📊 Esporta Excel incassi</button></div>
     </div>`,
@@ -609,6 +747,7 @@ Object.assign(ACTIONS, {
   cassaClose: () => closeCassa(),
   cassaListino: () => editListino(),
   cassaNumero: () => editNumeroRicevute(),
+  cassaFondo: () => editFondo(),
   cassaExport: () => exportCassa()
 });
 

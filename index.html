@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=7.3">
+<link rel="stylesheet" href="style.css?v=7.4">
 <link rel="stylesheet" href="natale.css">
 <script src="natale.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
@@ -179,6 +179,7 @@
         <span><i class="dot dot-wait"></i><b id="cQueueN">0</b> in coda</span>
       </div>
     </div>
+    <button class="fondo-bar" id="cFondo" data-action="cassaFondo"></button>
     <button class="cap-banner cassa-setup" id="cSetup" data-action="cassaListino" hidden>🏷️ Prezzi di prova: <b>imposta il listino</b> prima dell'evento</button>
     <button class="dup-banner late-banner" id="cLate" hidden></button>
     <div class="cassa-jobs" id="cJobs" hidden></div>
@@ -279,6 +280,7 @@
       <p class="sec-intro">Per chi sta al bancone cassa.</p>
       <div class="menu">
         <button class="menu-item" data-action="cassaListino"><span class="mi-ico">🏷️</span><span><b>Listino cassa</b><small>Prezzi dell'ingresso e voci fisse</small></span></button>
+        <button class="menu-item" data-action="cassaFondo"><span class="mi-ico">💶</span><span><b>Fondo cassa</b><small>Banconote e monete nel cassetto · suggerisce il resto</small></span></button>
         <button class="menu-item" data-action="cassaClose"><span class="mi-ico">🧾</span><span><b>Chiusura cassa</b><small>Incassi contanti / POS · Excel</small></span></button>
         <button class="menu-item" data-action="cassaNumero"><span class="mi-ico">🔢</span><span><b>Numero ricevute</b><small id="rnTxt">Vedi o cambia il prossimo numero</small></span></button>
       </div>
@@ -413,9 +415,9 @@
 <div id="toast" role="status"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js" defer></script>
-<script src="script.js?v=7.3" defer></script>
-<script src="sb.js?v=7.3" defer></script>
-<script src="cassa.js?v=7.3" defer></script>
-<script src="parcheggio.js?v=7.3" defer></script>
+<script src="script.js?v=7.4" defer></script>
+<script src="sb.js?v=7.4" defer></script>
+<script src="cassa.js?v=7.4" defer></script>
+<script src="parcheggio.js?v=7.4" defer></script>
 </body>
 </html>
